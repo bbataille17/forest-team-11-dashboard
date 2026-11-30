@@ -165,3 +165,10 @@ Each criterion is checked by a test. Values were computed from the database on 2
 - **AC-21** (questions 1 to 13): Given any filter choice on any screen, when the screen loads, then every query finishes inside the server's 30-second limit and a repeat visit within 10 minutes is served from the cache.
 
 ## Out of scope
+
+- **Transfer fees, wages and contracts.** The database has none, so the shortlist and pass-on list judge quality and fit, not value for money.
+- **Goalkeepers.** They are not one of the three packages. Their rating is kept for reference only.
+- **The smaller leagues.** Belgium, Netherlands, Portugal, Scotland, Poland and Switzerland are in the database but left out of every figure; the comparison uses the big five.
+- **Possession, shots, cards and betting odds.** Possession is filled in for only about half of matches and is stored as text; the others do not answer Brendan's four questions.
+- **Forecasts and newer data.** No prediction of next season's table, and nothing after the 2015/16 season. Package values are estimates from past seasons.
+- **Typing queries.** Viewers choose values with filters only; there is no box for typing SQL.
