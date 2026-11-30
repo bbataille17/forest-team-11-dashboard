@@ -41,6 +41,7 @@ One row per person. The same role may appear on more than one row.
 | Julia Price | jmprc12 | Delivery Lead |
 | Benoit Bataille | bbataille17 | Spec Lead |
 | Benoit Bataille | bbataille17 | Data Lead |
+| Arham Ahanaf | ArhamAhanaf | Design Lead |
 
 ## Side quests
 
