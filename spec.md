@@ -57,14 +57,14 @@ Scope for every metric: the big five leagues (England Premier League id 1729, Sp
 | M6 | Style class results | Average M2 of team-seasons in each class of: buildupplayspeedclass, buildupplaypassingclass, chancecreationpassingclass, chancecreationshootingclass, defencepressureclass, defenceaggressionclass. Liverpool's class is read from the same record as M4. | One row per class column per class value | As M4; a class value with fewer than 10 team-seasons is marked "too few teams" | `team_attributes`: the class columns; `match` |
 | M7 | Player rating on the day | The player's `overall_rating` from the most recent record on or before the match date | One row per player per match started | Starters only (players 1 to 11, home and away) | `player_attributes`: player_api_id, date, overall_rating; `match`: home_player_1 to 11, away_player_1 to 11, date |
 | M8 | Position group | From the lineup row coordinate y: 1 = goalkeeper, 2 to 4 = defender, 5 to 8 = midfielder, 9 to 11 = forward | One row per player per match started | Lineup rows with a missing y are skipped | `match`: home_player_y1 to 11, away_player_y1 to 11 |
-| M9 | Position group rating | For each match and side: the average M7 of the starters in the group. Then the average across the team's matches in the season. | One row per team per season per group (defender, midfielder, forward; goalkeeper kept for reference) | Matches with an incomplete lineup are skipped (100 of 14,585 in the big five) | `match`, `player_attributes` |
+| M9 | Position group rating | For each match and side: the average M7 of the starters in the group. Then the average across the team's matches in the season. | One row per team per season per group (defender, midfielder, forward; goalkeeper kept for reference) | A team's side of a match with fewer than 11 starters that have a position and a rating is skipped (971 of 29,170 sides, 3.3%, in the big five) | `match`, `player_attributes` |
 | M10 | Rating-to-points slope | Regression slope of M2 (y) on M9 (x), with the correlation, per group | One row per group | All big-five team-seasons 2008/09 to 2015/16 (784); defender, midfielder, forward | M2, M9 |
 | M11 | Top-four benchmark | Average M9 across top-four team-seasons, per group, with Liverpool's 2015/16 M9 alongside | One row per group | Big five, all seasons for the benchmark | M1, M9 |
-| M12 | Attribute gap | Average of each skill attribute among starters of top-four teams minus the average among starters of all other teams, from the record used for M7 | One row per group per attribute | The 28 outfield skill attributes (crossing to sliding_tackle, goalkeeper columns excluded); defender, midfielder, forward | `player_attributes` skill columns, `match` |
+| M12 | Attribute gap | Average of each key skill among starters of top-four teams minus the average among starters of all other teams, from the record used for M7. Key skills by group: forward = finishing, shot_power, positioning, ball_control, dribbling; midfielder = short_passing, long_passing, vision, ball_control, stamina; defender = marking, standing_tackle, interceptions, heading_accuracy, strength. | One row per group per key skill (15 rows) | Defender, midfielder, forward | `player_attributes` skill columns, `match` |
 | M13 | Age and potential | Age = (match date minus birthday) / 365.25. Potential from the record used for M7. Each averaged over starters per team-season, then top-four versus the rest. | One row per team per season | Records with a missing potential are left out (836 of 183,978) | `player`: birthday; `player_attributes`: potential; `match` |
 | M14 | Package value | Extra points per season = slope (M10) x 38 x (k / n) x (target minus Liverpool's 2015/16 M9). Forward: k=1, n=2. Midfield: k=2, n=4. Back line: k=4, n=4. Target = top-four benchmark (M11) unless the viewer sets a signing rating. | One row per package | Liverpool, 2015/16 | M9, M10, M11 |
 | M15 | Player profile | For each player: position group (the most common M8 over his 2015/16 starts), club, latest rating, potential and skill attributes (latest record on or before 2016-07-07), age on 1 July 2016 | One row per player | Players with at least 10 starts in the big five in 2015/16 | `match`, `player`, `player_attributes`, `team` |
-| M16 | Fit score | Average of the player's M15 values on the five attributes with the largest M12 gap for his group | One row per player | As M15 | M12, M15 |
+| M16 | Fit score | Average of the player's M15 values on the five key skills of his group (the M12 list) | One row per player | As M15 | M12, M15 |
 | M17 | Shortlist | M15 players in the chosen group, ranked by M16, shown with rating, age, potential | One row per player | Group chosen by the viewer; maximum age and minimum potential chosen by the viewer | M15, M16 |
 | M18 | Pass-on flag | A player rated at or above his group's M11 benchmark who also meets one of: his rating fell by 1 or more points against the record at least 12 months earlier, or his M16 is in the bottom third of his group. The reason is shown. | One row per player | As M15 | M11, M15, M16, `player_attributes` |
 
@@ -72,13 +72,13 @@ Assumptions behind M14: a new signing is rated at the benchmark (or the viewer's
 
 ## Data sources
 
-Every table and column below was confirmed with a read-only query. The big five have 14,585 matches; 100 have no full lineup.
+Every table and column below was confirmed with a read-only query. The big five have 14,585 matches (29,170 team-sides); 971 sides lack a full set of 11 starters with a position and a rating.
 
 | Table | Columns used |
 |---|---|
 | `match` | id, league_id, season, date, home_team_api_id, away_team_api_id, home_team_goal, away_team_goal, home_player_1 to 11, away_player_1 to 11, home_player_y1 to 11, away_player_y1 to 11 |
 | `team_attributes` | team_api_id, date, buildupplayspeed, buildupplaypassing, chancecreationpassing, chancecreationcrossing, chancecreationshooting, defencepressure, defenceaggression, defenceteamwidth, and the matching class columns (buildupplayspeedclass, buildupplaypassingclass, chancecreationpassingclass, chancecreationshootingclass, defencepressureclass, defenceaggressionclass) |
-| `player_attributes` | player_api_id, date, overall_rating, potential, and the 28 outfield skill columns (crossing to sliding_tackle) |
+| `player_attributes` | player_api_id, date, overall_rating, potential, and the 14 key skill columns (finishing, shot_power, positioning, ball_control, dribbling, short_passing, long_passing, vision, stamina, marking, standing_tackle, interceptions, heading_accuracy, strength) |
 | `player` | player_api_id, player_name, birthday |
 | `team` | team_api_id, team_long_name |
 | `league` | id, name |
@@ -139,5 +139,29 @@ Answers brief question 4. It opens with the package comparison, the figure that 
 Filters: position group; maximum age; minimum potential. The package comparison always uses Liverpool's 2015/16 squad and does not change with the filters.
 
 ## Acceptance criteria
+
+Each criterion is checked by a test. Values were computed from the database on 2026-11-30; a test compares the dashboard figure with an independent SQL answer, so the numbers below are the expected result, not the method. Ratings and averages match to 0.05 unless a criterion says otherwise; points and goals match exactly.
+
+- **AC-1** (question 1): Given the Premier League 2015/16 final table, when screen 1 shows that season, then Liverpool are 8th with 60 points, 63 goals scored and 50 conceded; the top-four average is 72.00 points, 68.25 scored and 37.00 conceded; and the gaps read -12.00, -5.25 and +13.00 (goals conceded, worse).
+- **AC-2** (question 1): Given the season 2013/14, when screen 1 shows that season, then Liverpool are 2nd with 84 points, 101 scored and 50 conceded against a top-four average of 82.75, 85.50 and 38.75, so the points gap is +1.25 (ahead).
+- **AC-3** (question 1): Given the season range 2008/09 to 2015/16, when screen 1 shows the points trend, then it has 8 rows, and Liverpool's points read 86, 63, 58, 52, 61, 84, 62, 60 in season order.
+- **AC-4** (question 2): Given Premier League 2015/16, when screen 1 shows style ratings, then build-up speed reads Liverpool 71 against a top-four average of 55.50 (above, a strength to keep), and chance-creation crossing reads 41 against 56.25 (below, a shortfall to fix).
+- **AC-5** (question 2): Given a season range that starts before 2010/11, when screen 1 or 2 shows style figures, then the style figures use only 2010/11 onward and a note on screen says so.
+- **AC-6** (question 3): Given Liverpool 2015/16, when screen 1 shows position ratings, then forwards read 80.24, midfielders 77.14 and defenders 77.44, against top-four benchmarks of 81.07, 79.30 and 77.97.
+- **AC-7** (question 4): Given the big five, 2010/11 to 2015/16 (586 team-seasons with a style record), when screen 2 compares top-four teams with the rest, then defensive pressure reads +3.80, chance-creation shooting +2.58 and build-up passing -4.47 (top four minus the rest).
+- **AC-8** (question 5): Given build-up passing classes, when screen 2 shows points per match, then Short reads 1.542 (60 team-seasons), Mixed 1.365 (489) and Long 1.208 (37).
+- **AC-9** (question 5): Given chance-creation shooting classes, when screen 2 shows points per match, then Lots reads 1.578 (95 team-seasons), Normal 1.331 (482), and Little (9 team-seasons) is marked "too few teams".
+- **AC-10** (question 6): Given Liverpool 2015/16, when screen 2 shows Liverpool's class, then build-up passing is Short (the best-performing class, gap 0.000) and chance-creation shooting is Normal against a best class of Lots (gap 0.247 points per match).
+- **AC-11** (question 7): Given all 784 big-five team-seasons, when screen 3 shows the rating-to-points link, then the slope in points per match per rating point reads 0.0671 for forwards, 0.0799 for midfielders and 0.0831 for defenders (to 0.001), with correlations 0.706, 0.754 and 0.741 (to 0.01).
+- **AC-12** (question 8): Given the key skills, when screen 3 shows the top-four gap, then forward finishing reads +6.89 and shot power +5.03, midfielder vision +7.15 and stamina +3.63, defender interceptions +6.40 and strength +2.34 (to 0.05).
+- **AC-13** (question 9): Given the big five across all seasons (160 top-four team-seasons), when screen 3 shows what a top-four team fields, then the benchmarks read 81.07 for forwards, 79.30 for midfielders and 77.97 for defenders.
+- **AC-14** (question 10): Given the big five across all seasons, when screen 3 shows age and potential, then top-four starters average about 27.0 years against 27.1 for the rest, and potential about 83.0 against 77.5 (to 0.2).
+- **AC-15** (question 11): Given Liverpool 2015/16 and the default signing rating (the top-four benchmark), when screen 4 shows the package comparison, then two midfielders read +3.28 points a season, a new back line +1.69 and one forward +1.06 (to 0.1), and the midfield package is marked as the largest.
+- **AC-16** (question 11): Given the package comparison, when screen 4 shows it, then the three assumptions (signing rated at the benchmark, replaces an average starter, straight-line link) are shown beside the figure.
+- **AC-17** (question 12): Given position group forward, maximum age 26 and minimum potential 80, when screen 4 shows the shortlist, then the first row is Neymar (FC Barcelona, rating 90, age 24.4, potential 94, fit 89.2). For midfielder it is Paul Pogba (Juventus, 86, 23.3, 91, 86.7); for defender it is Aymeric Laporte (Athletic Club de Bilbao, 83, 22.1, 87, 85.4).
+- **AC-18** (question 12): Given no filters, when screen 4 counts the players profiled, then there are 1,500 (637 midfielders, 600 defenders, 263 forwards), every one with at least 10 starts in 2015/16, and setting a maximum age of 22 shows only players aged 22.0 or under.
+- **AC-19** (question 13): Given no filters beyond the position group, when screen 4 shows the pass-on list, then it has 2 forwards (including Wayne Rooney), 21 midfielders (including Arjen Robben) and 22 defenders (including Vincent Kompany).
+- **AC-20** (question 13): Given any pass-on list, when screen 4 shows it, then every player shows his reason: a rating that fell by 1 or more points, a fit score in the bottom third of his group, or both.
+- **AC-21** (questions 1 to 13): Given any filter choice on any screen, when the screen loads, then every query finishes inside the server's 30-second limit and a repeat visit within 10 minutes is served from the cache.
 
 ## Out of scope
