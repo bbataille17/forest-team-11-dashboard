@@ -87,6 +87,57 @@ Not used: possession (filled in for only 14,217 of about 26,000 matches, stored 
 
 ## Screens and interactions
 
+Four screens, one per question in Brendan's email, in his order. Each screen opens with a one-line takeaway, then the figures that support it. Filters pass values to the queries; there is no box for typing SQL.
+
+### Screen 1: Where we fall short
+
+Answers brief question 1.
+
+| Framed question | What the screen shows | Metrics |
+|---|---|---|
+| 1 | Liverpool against the top-four average in points, goals scored and goals conceded, season by season, with the gap | M1, M3 |
+| 2 | Each team-style rating: Liverpool against the top-four average, marked as below (fix) or above (keep) | M4, M5 |
+| 3 | Liverpool's average rating by position group (forward, midfielder, defender) against the top-four average | M9, M11 |
+
+Filters: season range (2008/09 to 2015/16; the style figures use only 2010/11 onward and say so on screen).
+
+### Screen 2: Styles of play
+
+Answers brief question 2.
+
+| Framed question | What the screen shows | Metrics |
+|---|---|---|
+| 4 | Each style rating for top-four teams against the rest, across the big five | M4, M5 |
+| 5 | Points per match for each style class (for example fast, balanced and slow build-up), with groups under 10 teams marked "too few teams" | M6 |
+| 6 | Liverpool's class on each style, and how far that is from the best-performing class | M6 |
+
+Filters: season range (2010/11 to 2015/16).
+
+### Screen 3: Players that win
+
+Answers brief question 3.
+
+| Framed question | What the screen shows | Metrics |
+|---|---|---|
+| 7 | For the chosen position group, how team points per match rise with the group's average rating | M10 |
+| 8 | For the chosen position group, the skill attributes that differ most between top-four teams and the rest | M12 |
+| 9 | The rating a top-four team typically fields in each position group, with Liverpool's beside it | M11 |
+| 10 | Average age and potential of top-four starters against the rest | M13 |
+
+Filters: position group (forward, midfielder, defender); season range (2008/09 to 2015/16).
+
+### Screen 4: Who to sign, who to pass on
+
+Answers brief question 4. It opens with the package comparison, the figure that settles the one-package choice.
+
+| Framed question | What the screen shows | Metrics |
+|---|---|---|
+| 11 | Extra points per season for each package (one forward, two midfielders, a new back line), with the assumptions stated beside the figure | M14 |
+| 12 | A ranked shortlist for the chosen position group: player, club, rating, age, potential, fit score | M15, M16, M17 |
+| 13 | A pass-on list for the chosen position group with the reason for each player | M15, M16, M18 |
+
+Filters: position group; maximum age; minimum potential. The package comparison always uses Liverpool's 2015/16 squad and does not change with the filters.
+
 ## Acceptance criteria
 
 ## Out of scope
