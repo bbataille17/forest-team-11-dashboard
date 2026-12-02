@@ -12,8 +12,155 @@ dashboard is finished, the team makes the look its own in Make it yours
 
 ## Screens
 
-<One text wireframe per screen, with the framed question each section
-answers and the chart chosen for it. Drawn with `/dashkit:design`.>
+### Chart choices
+
+Agreed by the team. Goalkeepers are not shown anywhere: the decision is one
+forward, two midfielders, or a new back line, so every position view uses
+forward, midfielder and defender only. Charts use the helpers in
+`dashboard/charts.py`; "gap" is Liverpool minus the top-four average unless a
+row says otherwise.
+
+| Q | Screen | Chart | Why | Headline tiles for the screen |
+|---|---|---|---|---|
+| 1 | 1 Where we fall short | Line: Liverpool's gap to the top-four average, by season | Change over time | Points gap, goals-scored gap, goals-conceded gap for the latest season in the range, each against the top-four average |
+| 2 | 1 | Horizontal bars of the gap per style rating, biggest shortfall on top; red below, accent color above | Ranked by size; says fix or keep | |
+| 3 | 1 | Horizontal bars of the gap for forward, midfielder, defender | Ranked by size | |
+| 4 | 2 Styles of play | Horizontal bars of top-four minus the rest, per style rating | Ranked by size | Biggest top-four style edge; number of styles where Liverpool is in the best class; Liverpool's biggest class gap |
+| 5 | 2 | Table: style, class, points per match, team-seasons; "too few teams" under 10 | Exact values | |
+| 6 | 2 | Table: Liverpool's class, best class, gap, per style | Exact values | |
+| 7 | 3 Players that win | Horizontal bars of extra points per match for each rating point, for forward, midfielder, defender | Ranked by size; feeds the package figure | Top-four rating against Liverpool's for the chosen group; correlation; biggest skill gap |
+| 8 | 3 | Horizontal bars of the top-four skill gap for the chosen group's five key skills | Ranked by size | |
+| 9 | 3 | Table: top-four benchmark against Liverpool, per group | Exact values | |
+| 10 | 3 | Table: age and potential, top four against the rest | Exact values | |
+| 11 | 4 Who to sign | Horizontal bars of extra points per season: one forward, two midfielders, a new back line; largest on top | Ranked by size; settles the one-package choice | Extra points for each package against Liverpool's gap to 4th place |
+| 12 | 4 | Table: shortlist ranked by fit score | Exact values | |
+| 13 | 4 | Table: pass-on list with the reason | Exact values | |
+
+### Screen drawings
+
+Four screens, one per question in Brendan's email, in his order. Each opens
+with the takeaway sentence and the headline tiles, then one section per
+framed question. Every headline carries its number, computed from the data;
+the sentences below show the shape with 2015/16 values. Goalkeepers appear
+nowhere.
+
+### Screen 1: Where we fall short
+
+```
++-------------------+----------------------------------------------------+
+| SIDEBAR           | In 2015/16 Liverpool finished 12 points behind the |
+| Season range      | top-four average; goals conceded was the widest    |
+| [2008/09-2015/16] | gap.                                               |
+|                   |                                                    |
+| Style figures use | [Points gap]   [Goals scored gap] [Goals conceded  |
+| 2010/11 onward    |  -12.00 vs      -5.25 vs top-four  gap]            |
+| (note)            |  top-four avg   average            +13.00 (worse)  |
+|                   |                                                    |
+|                   | Q1  Headline: "Liverpool finished 12 points behind |
+|                   |     the top four in 2015/16"                       |
+|                   |     Caption: metric, period, filters               |
+|                   |     LINE: Liverpool's gap to the top-four average, |
+|                   |     by season (switch: points / scored / conceded) |
+|                   |                                                    |
+|                   | Q2  Headline: "Build-up speed is a strength to     |
+|                   |     keep; crossing is a shortfall to fix"          |
+|                   |     BARS: gap per style rating, biggest shortfall  |
+|                   |     on top. Red = below, accent = above            |
+|                   |                                                    |
+|                   | Q3  Headline: "Midfield is the widest rating gap   |
+|                   |     to the top four"                               |
+|                   |     BARS: gap for forward, midfielder, defender    |
++-------------------+----------------------------------------------------+
+```
+
+### Screen 2: Styles of play
+
+```
++-------------------+----------------------------------------------------+
+| SIDEBAR           | Top-four teams press harder and shoot more; Short  |
+| Season range      | build-up passing earns the most points per match.  |
+| [2010/11-2015/16] |                                                    |
+|                   | [Biggest top-four  [Styles where Liverpool [Biggest|
+|                   |  style edge         are in the best class   class  |
+|                   |  Defensive pressure  x of 6                 gap]   |
+|                   |  +3.80 vs the rest                          0.247] |
+|                   |                                                    |
+|                   | Q4  Headline: "Top-four teams press harder: +3.80" |
+|                   |     BARS: top four minus the rest, per rating      |
+|                   |                                                    |
+|                   | Q5  Headline: "Short build-up earns 1.54 points a  |
+|                   |     match against 1.21 for Long"                   |
+|                   |     TABLE: style | class | points per match |      |
+|                   |     team-seasons ("too few teams" under 10)        |
+|                   |                                                    |
+|                   | Q6  Headline: "Liverpool are in the best class on  |
+|                   |     build-up passing, not on shooting"             |
+|                   |     TABLE: style | Liverpool class | best class |   |
+|                   |     gap                                            |
++-------------------+----------------------------------------------------+
+```
+
+### Screen 3: Players that win
+
+```
++-------------------+----------------------------------------------------+
+| SIDEBAR           | Defenders and midfielders turn rating into points  |
+| Position group    | fastest, and top-four teams field higher-rated     |
+| (o) Forward       | players in every group.                            |
+| ( ) Midfielder    |                                                    |
+| ( ) Defender      | [Top-four rating  [Correlation,   [Biggest skill   |
+| Season range      |  vs Liverpool,     chosen group]   gap, chosen     |
+| [2008/09-2015/16] |  chosen group]      0.71            group]         |
+|                   |  81.07 vs 80.24                    Finishing +6.89 |
+|                   |                                                    |
+|                   | Q7  Headline: "Each rating point is worth 0.08     |
+|                   |     points a match for defenders, 0.07 for         |
+|                   |     forwards"                                      |
+|                   |     BARS: points per match per rating point,       |
+|                   |     3 groups (ignores the group filter)           |
+|                   |                                                    |
+|                   | Q8  Headline: "Top-four forwards finish better:    |
+|                   |     +6.89"  (follows the group filter)             |
+|                   |     BARS: top-four skill gap, 5 key skills         |
+|                   |                                                    |
+|                   | Q9  Headline: "A top-four team fields 81.1 up      |
+|                   |     front; Liverpool 80.2"                         |
+|                   |     TABLE: group | top-four benchmark | Liverpool  |
+|                   |                                                    |
+|                   | Q10 Headline: "Top-four starters are no younger,   |
+|                   |     but have higher potential"                     |
+|                   |     TABLE: age, potential | top four | the rest    |
++-------------------+----------------------------------------------------+
+```
+
+### Screen 4: Who to sign, who to pass on
+
+```
++-------------------+----------------------------------------------------+
+| SIDEBAR           | Two midfielders is the best use of the one         |
+| Position group    | signing: about 3.3 extra points a season.          |
+| (o) Forward       |                                                    |
+| ( ) Midfielder    | [Two midfielders] [A new back line] [One forward]  |
+| ( ) Defender      |  +3.28 pts/season  +1.69             +1.06         |
+| Maximum age [26]  |  each against the 6-point gap to 4th place         |
+| Minimum           |                                                    |
+| potential [80]    |                                                    |
+|                   | Q11 Headline: "Two midfielders add the most:       |
+| (the package      |     +3.28 points a season"                         |
+| figure ignores    |     BARS: extra points per season, 3 packages,     |
+| these filters)    |     largest on top                                 |
+|                   |     Beside it: the 3 assumptions, in plain words   |
+|                   |                                                    |
+|                   | Q12 Headline: "Top forward target: Neymar, fit     |
+|                   |     89.2"                                          |
+|                   |     TABLE: rank | player | club | rating | age |    |
+|                   |     potential | fit score                          |
+|                   |                                                    |
+|                   | Q13 Headline: "2 forwards to pass on, including    |
+|                   |     Wayne Rooney"                                  |
+|                   |     TABLE: player | club | rating | reason         |
++-------------------+----------------------------------------------------+
+```
 
 ---
 
@@ -51,6 +198,7 @@ change, with this file updated in the same commit.
 | Change over time | A line | `charts.trend_line` |
 | Shares of a whole (up to five parts) | Horizontal bars of percentages, not a pie | `charts.ranked_bar(kind="percent")` |
 | Exact values someone will look up | A table | `st.dataframe` |
+| Gaps above and below zero | Horizontal bars, accent above and red below | `charts.gap_bar` |
 
 Anything else (a distribution, two measures against each other): agree on
 the chart with the team before building it, and add a row here.
@@ -69,6 +217,8 @@ the chart with the team before building it, and add a row here.
 
 - Money in whole dollars ($1,234), with cents under $10 ($5.65); counts
   with separators (1,234); percentages to one decimal (12.3%).
+- Ratings, gaps and points in a season to two decimals (72.00); points per
+  match and rating slopes to three (1.542). Gaps carry their sign.
 - Bars start at zero.
 
 ### Color
