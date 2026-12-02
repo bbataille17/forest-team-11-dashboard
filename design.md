@@ -32,7 +32,7 @@ row says otherwise.
 | 8 | 3 | Horizontal bars of the top-four skill gap for the chosen group's five key skills | Ranked by size | |
 | 9 | 3 | Table: top-four benchmark against Liverpool, per group | Exact values | |
 | 10 | 3 | Table: age and potential, top four against the rest | Exact values | |
-| 11 | 4 Who to sign | Horizontal bars of extra points per season: one forward, two midfielders, a new back line; largest on top | Ranked by size; settles the one-package choice | Extra points for each package against Liverpool's gap to the top four |
+| 11 | 4 Who to sign | Horizontal bars of extra points per season: one forward, two midfielders, a new back line; largest on top | Ranked by size; settles the one-package choice | Extra points for each package against Liverpool's gap to 4th place |
 | 12 | 4 | Table: shortlist ranked by fit score | Exact values | |
 | 13 | 4 | Table: pass-on list with the reason | Exact values | |
 
@@ -142,8 +142,8 @@ nowhere.
 | (o) Forward       |                                                    |
 | ( ) Midfielder    | [Two midfielders] [A new back line] [One forward]  |
 | ( ) Defender      |  +3.28 pts/season  +1.69             +1.06         |
-| Maximum age [26]  |  each against Liverpool's 12.00-point gap to the   |
-| Minimum           |  top four                                          |
+| Maximum age [26]  |  each against the 6-point gap to 4th place         |
+| Minimum           |                                                    |
 | potential [80]    |                                                    |
 |                   | Q11 Headline: "Two midfielders add the most:       |
 | (the package      |     +3.28 points a season"                         |

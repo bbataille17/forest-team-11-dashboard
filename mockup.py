@@ -17,6 +17,9 @@ st.set_page_config(page_title="Liverpool 2016 recruitment (mockup)", layout="wid
 
 SEASONS = ["2008/09", "2009/10", "2010/11", "2011/12", "2012/13", "2013/14", "2014/15", "2015/16"]
 GROUPS = ["Forward", "Midfielder", "Defender"]
+# Made-up season-by-season scaling, so Screen 1 visibly follows the season range.
+# 2015/16 is 1.0: those values are the spec's. The real app reads each season.
+FACTOR = dict(zip(SEASONS, [1.3, 1.1, 0.8, 0.9, 1.2, 0.7, 1.05, 1.0]))
 
 
 def mockup_warning() -> None:
@@ -112,32 +115,40 @@ def screen_1() -> None:
     charts.show(charts.trend_line(frame, "Season", "Gap", kind="number"))
 
     # Q2
-    ratings = pd.DataFrame(
-        {
-            "Rating": [
-                "Build-up speed", "Build-up passing", "Chance creation: passing",
-                "Chance creation: crossing", "Chance creation: shooting",
-                "Defensive pressure", "Defensive aggression", "Defensive team width",
-            ],
-            "Gap": [15.5, -6.0, -4.0, -15.25, -9.0, -8.0, 3.0, -2.0],
-        }
-    )
-    best = ratings.loc[ratings["Gap"].idxmax()]
-    worst = ratings.loc[ratings["Gap"].idxmin()]
-    charts.headline(
-        f"{best['Rating']} is a strength to keep; {worst['Rating']} is the biggest shortfall to fix",
-        "Team-style ratings, Liverpool minus the top-four average, Premier League 2015/16. "
-        "Style data starts in 2010/11.",
-    )
-    charts.show(charts.gap_bar(ratings, "Rating", "Gap"))
+    if latest < "2010/11":
+        st.info("Style ratings start in 2010/11, so there is nothing to show for this season range.")
+    else:
+        ratings = pd.DataFrame(
+            {
+                "Rating": [
+                    "Build-up speed", "Build-up passing", "Chance creation: passing",
+                    "Chance creation: crossing", "Chance creation: shooting",
+                    "Defensive pressure", "Defensive aggression", "Defensive team width",
+                ],
+                "Gap": [
+                    round(g * FACTOR[latest], 2)
+                    for g in [15.5, -6.0, -4.0, -15.25, -9.0, -8.0, 3.0, -2.0]
+                ],
+            }
+        )
+        best = ratings.loc[ratings["Gap"].idxmax()]
+        worst = ratings.loc[ratings["Gap"].idxmin()]
+        charts.headline(
+            f"{best['Rating']} is a strength to keep; {worst['Rating']} is the biggest shortfall to fix",
+            f"Team-style ratings, Liverpool minus the top-four average, Premier League {latest}. "
+            "Style data starts in 2010/11.",
+        )
+        charts.show(charts.gap_bar(ratings, "Rating", "Gap"))
 
     # Q3
-    positions = pd.DataFrame({"Group": GROUPS, "Gap": [-0.83, -2.16, -0.53]})
+    positions = pd.DataFrame(
+        {"Group": GROUPS, "Gap": [round(g * FACTOR[latest], 2) for g in [-0.83, -2.16, -0.53]]}
+    )
     widest = positions.loc[positions["Gap"].idxmin()]
     charts.headline(
         f"{widest['Group']} is the widest rating gap to the top four "
         f"({charts.fmt(widest['Gap'], 'number')})",
-        "Average rating of starters, Liverpool minus the top-four benchmark, 2015/16.",
+        f"Average rating of starters, Liverpool minus the top-four benchmark, {latest}.",
     )
     charts.show(charts.gap_bar(positions, "Group", "Gap"))
 
@@ -410,7 +421,7 @@ def screen_4() -> None:
             "Extra points per season": [3.28, 1.69, 1.06],
         }
     )
-    gap_to_top_four = 12.0
+    gap_to_fourth = 6.0  # 2015/16: 4th place had about 66 points, Liverpool 60
     best = packages.loc[packages["Extra points per season"].idxmax()]
     st.title(
         f"{best['Package']} is the best use of the one signing: "
@@ -422,8 +433,8 @@ def screen_4() -> None:
                 "label": row["Package"],
                 "value": row["Extra points per season"],
                 "kind": "number",
-                "delta": row["Extra points per season"] - gap_to_top_four,
-                "versus": "vs the 12.00-point gap",
+                "delta": row["Extra points per season"] - gap_to_fourth,
+                "versus": "vs the 6-point gap to 4th",
             }
             for _, row in packages.iterrows()
         ]
@@ -432,7 +443,8 @@ def screen_4() -> None:
     # Q11
     charts.headline(
         f"{best['Package']} add the most: +{charts.fmt(best['Extra points per season'], 'number')} points a season",
-        "Estimated extra league points per season for Liverpool's 2015/16 squad, signing rated at the top-four benchmark.",
+        "Estimated extra league points per season for Liverpool's 2015/16 squad, signing rated at the top-four benchmark. "
+        "Liverpool finished 6 points behind 4th place.",
     )
     chart_col, notes_col = st.columns([2, 1])
     with chart_col:
