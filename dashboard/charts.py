@@ -27,8 +27,14 @@ TEXT = "#1F2933"
 
 # d3 formats for chart labels, Python formats for headline numbers. Money
 # under $10 keeps its cents: a $5.65 average order must not read as $6.
-_D3 = {"money": "$,.0f", "count": ",.0f", "percent": ".1%", "cents": "$,.2f"}
-_PY = {"money": "${:,.0f}", "count": "{:,.0f}", "percent": "{:.1%}", "cents": "${:,.2f}"}
+_D3 = {
+    "money": "$,.0f", "count": ",.0f", "percent": ".1%", "cents": "$,.2f",
+    "number": ",.2f", "ratio": ",.3f",
+}
+_PY = {
+    "money": "${:,.0f}", "count": "{:,.0f}", "percent": "{:.1%}", "cents": "${:,.2f}",
+    "number": "{:,.2f}", "ratio": "{:,.3f}",
+}
 
 
 def _kind(kind: str, largest: float) -> str:
@@ -98,6 +104,39 @@ def ranked_bar(
     )
     fig.update_yaxes(categoryorder="total ascending", title=None)
     fig.update_xaxes(visible=False, rangemode="tozero")
+    return _house(fig, height=max(240, 34 * len(data) + 60))
+
+
+def gap_bar(
+    df: pd.DataFrame,
+    label: str,
+    value: str,
+    kind: str = "number",
+    shortfall_first: bool = True,
+    negative_color: str = NEGATIVE,
+) -> go.Figure:
+    """Gaps above and below zero: horizontal bars, accent above, red below.
+
+    shortfall_first puts the most negative gap at the top; False puts the
+    most positive there. Each bar carries its signed value. Pass a neutral
+    negative_color when below zero is not a miss.
+    """
+    data = df.sort_values(value, ascending=shortfall_first)
+    colors = [ACCENT if v >= 0 else negative_color for v in data[value]]
+    d3 = _D3[kind]
+    fig = px.bar(data, x=value, y=label, orientation="h")
+    fig.update_traces(
+        marker_color=colors,
+        texttemplate=f"%{{x:+{d3}}}",
+        textposition="outside",
+        cliponaxis=False,
+        hovertemplate=f"%{{y}}: %{{x:+{d3}}}<extra></extra>",
+    )
+    fig.update_yaxes(
+        categoryorder="array", categoryarray=list(data[label]),
+        autorange="reversed", title=None,
+    )
+    fig.update_xaxes(visible=False)
     return _house(fig, height=max(240, 34 * len(data) + 60))
 
 

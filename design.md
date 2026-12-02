@@ -22,7 +22,7 @@ row says otherwise.
 
 | Q | Screen | Chart | Why | Headline tiles for the screen |
 |---|---|---|---|---|
-| 1 | 1 Where we fall short | Line: Liverpool against the top-four average, by season | Change over time | Points gap, goals-scored gap, goals-conceded gap for the latest season in the range, each against the top-four average |
+| 1 | 1 Where we fall short | Line: Liverpool's gap to the top-four average, by season | Change over time | Points gap, goals-scored gap, goals-conceded gap for the latest season in the range, each against the top-four average |
 | 2 | 1 | Horizontal bars of the gap per style rating, biggest shortfall on top; red below, accent color above | Ranked by size; says fix or keep | |
 | 3 | 1 | Horizontal bars of the gap for forward, midfielder, defender | Ranked by size | |
 | 4 | 2 Styles of play | Horizontal bars of top-four minus the rest, per style rating | Ranked by size | Biggest top-four style edge; number of styles where Liverpool is in the best class; Liverpool's biggest class gap |
@@ -59,8 +59,8 @@ nowhere.
 |                   | Q1  Headline: "Liverpool finished 12 points behind |
 |                   |     the top four in 2015/16"                       |
 |                   |     Caption: metric, period, filters               |
-|                   |     LINE: points by season, Liverpool vs top-four  |
-|                   |     average (switch: points / scored / conceded)   |
+|                   |     LINE: Liverpool's gap to the top-four average, |
+|                   |     by season (switch: points / scored / conceded) |
 |                   |                                                    |
 |                   | Q2  Headline: "Build-up speed is a strength to     |
 |                   |     keep; crossing is a shortfall to fix"          |
@@ -198,6 +198,7 @@ change, with this file updated in the same commit.
 | Change over time | A line | `charts.trend_line` |
 | Shares of a whole (up to five parts) | Horizontal bars of percentages, not a pie | `charts.ranked_bar(kind="percent")` |
 | Exact values someone will look up | A table | `st.dataframe` |
+| Gaps above and below zero | Horizontal bars, accent above and red below | `charts.gap_bar` |
 
 Anything else (a distribution, two measures against each other): agree on
 the chart with the team before building it, and add a row here.
@@ -216,6 +217,8 @@ the chart with the team before building it, and add a row here.
 
 - Money in whole dollars ($1,234), with cents under $10 ($5.65); counts
   with separators (1,234); percentages to one decimal (12.3%).
+- Ratings, gaps and points in a season to two decimals (72.00); points per
+  match and rating slopes to three (1.542). Gaps carry their sign.
 - Bars start at zero.
 
 ### Color
