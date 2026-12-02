@@ -13,7 +13,7 @@ import streamlit as st
 
 from dashboard import charts
 
-st.set_page_config(page_title="Mockup", layout="wide")
+st.set_page_config(page_title="Liverpool 2016 recruitment (mockup)", layout="wide")
 
 SEASONS = ["2008/09", "2009/10", "2010/11", "2011/12", "2012/13", "2013/14", "2014/15", "2015/16"]
 GROUPS = ["Forward", "Midfielder", "Defender"]
@@ -493,6 +493,7 @@ SCREENS = {
     "3 · Players that win": screen_3,
     "4 · Who to sign": screen_4,
 }
+st.sidebar.title("Liverpool 2016: who to sign")
 choice = st.sidebar.radio("Screen", list(SCREENS))
 st.sidebar.divider()
 SCREENS[choice]()
