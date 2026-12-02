@@ -79,21 +79,22 @@ def screen_1() -> None:
                 "value": pts["Liverpool"],
                 "kind": "number",
                 "delta": pts["Gap"],
-                "versus": "vs top-four average",
+                "versus": "vs top four",
             },
             {
                 "label": f"Goals scored, {latest}",
                 "value": frames["Goals scored"].iloc[-1]["Liverpool"],
                 "kind": "number",
                 "delta": frames["Goals scored"].iloc[-1]["Gap"],
-                "versus": "vs top-four average",
+                "versus": "vs top four",
             },
             {
-                "label": f"Goals conceded, {latest} (fewer is better)",
+                "label": f"Goals conceded, {latest}",
                 "value": frames["Goals conceded"].iloc[-1]["Liverpool"],
                 "kind": "number",
                 "delta": frames["Goals conceded"].iloc[-1]["Gap"],
-                "versus": "vs top-four average",
+                "versus": "vs top four",
+                "delta_color": "inverse",
             },
         ]
     )
@@ -222,15 +223,15 @@ def screen_2() -> None:
     charts.kpi_row(
         [
             {
-                "label": f"Biggest top-four edge: {top_edge['Rating'].lower()}",
+                "label": f"Top-four edge: {top_edge['Rating']}",
                 "value": 56.9,
                 "kind": "number",
                 "delta": top_edge["Gap"],
                 "versus": "vs the rest",
             },
-            {"label": "Styles where Liverpool are in the best class", "value": in_best, "kind": "count"},
+            {"label": "Best-class styles (of 6)", "value": in_best, "kind": "count"},
             {
-                "label": f"Liverpool's biggest class gap: {biggest['Style'].lower()}",
+                "label": f"Class gap: {biggest['Style']}",
                 "value": biggest["Gap (points per match)"],
                 "kind": "ratio",
             },
@@ -305,15 +306,15 @@ def screen_3() -> None:
     charts.kpi_row(
         [
             {
-                "label": f"Liverpool {group.lower()} rating, 2015/16",
+                "label": f"Liverpool {group.lower()} rating",
                 "value": LIVERPOOL_RATING[group],
                 "kind": "number",
                 "delta": LIVERPOOL_RATING[group] - BENCHMARK[group],
-                "versus": "vs top-four benchmark",
+                "versus": "vs top four",
             },
-            {"label": f"Correlation, {group.lower()} rating and points", "value": CORRELATION[group], "kind": "number"},
+            {"label": "Correlation with points", "value": CORRELATION[group], "kind": "number"},
             {
-                "label": f"Biggest top-four skill gap: {top_skill['Skill'].lower()}",
+                "label": f"Top skill gap: {top_skill['Skill']}",
                 "value": top_skill["Gap"],
                 "kind": "number",
             },
@@ -422,7 +423,7 @@ def screen_4() -> None:
                 "value": row["Extra points per season"],
                 "kind": "number",
                 "delta": row["Extra points per season"] - gap_to_top_four,
-                "versus": "short of the 12.00-point gap to the top four",
+                "versus": "vs the 12.00-point gap",
             }
             for _, row in packages.iterrows()
         ]

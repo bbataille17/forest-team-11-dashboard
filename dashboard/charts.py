@@ -63,7 +63,7 @@ def kpi_row(tiles: list[dict]) -> None:
     Each tile is {"label", "value", "kind"} plus, optionally, "delta" (the
     change against the comparison, same kind, written to the same precision
     as the value) and "versus" (what it is compared with, such as "vs last
-    year").
+    year"). Add "delta_color": "inverse" when a rise is bad (goals conceded).
     """
     for column, tile in zip(st.columns(len(tiles)), tiles):
         delta = None
@@ -73,7 +73,12 @@ def kpi_row(tiles: list[dict]) -> None:
             delta = sign + _PY[precision].format(abs(float(tile["delta"])))
             if tile.get("versus"):
                 delta += f" {tile['versus']}"
-        column.metric(tile["label"], fmt(tile["value"], tile["kind"]), delta)
+        column.metric(
+            tile["label"],
+            fmt(tile["value"], tile["kind"]),
+            delta,
+            delta_color=tile.get("delta_color", "normal"),
+        )
 
 
 def ranked_bar(
@@ -136,7 +141,13 @@ def gap_bar(
         categoryorder="array", categoryarray=list(data[label]),
         autorange="reversed", title=None,
     )
-    fig.update_xaxes(visible=False)
+    # Room beyond the longest bar so its value never runs into the labels.
+    low, high = min(0, data[value].min()), max(0, data[value].max())
+    pad = (high - low) * 0.3
+    fig.update_xaxes(
+        visible=False,
+        range=[low - pad if low < 0 else 0, high + pad if high > 0 else 0],
+    )
     return _house(fig, height=max(240, 34 * len(data) + 60))
 
 
