@@ -12,6 +12,32 @@ dashboard is finished, the team makes the look its own in Make it yours
 
 ## Screens
 
+### Chart choices
+
+Agreed by the team. Goalkeepers are not shown anywhere: the decision is one
+forward, two midfielders, or a new back line, so every position view uses
+forward, midfielder and defender only. Charts use the helpers in
+`dashboard/charts.py`; "gap" is Liverpool minus the top-four average unless a
+row says otherwise.
+
+| Q | Screen | Chart | Why | Headline tiles for the screen |
+|---|---|---|---|---|
+| 1 | 1 Where we fall short | Line: Liverpool against the top-four average, by season | Change over time | Points gap, goals-scored gap, goals-conceded gap for the latest season in the range, each against the top-four average |
+| 2 | 1 | Horizontal bars of the gap per style rating, biggest shortfall on top; red below, accent color above | Ranked by size; says fix or keep | |
+| 3 | 1 | Horizontal bars of the gap for forward, midfielder, defender | Ranked by size | |
+| 4 | 2 Styles of play | Horizontal bars of top-four minus the rest, per style rating | Ranked by size | Biggest top-four style edge; number of styles where Liverpool is in the best class; Liverpool's biggest class gap |
+| 5 | 2 | Table: style, class, points per match, team-seasons; "too few teams" under 10 | Exact values | |
+| 6 | 2 | Table: Liverpool's class, best class, gap, per style | Exact values | |
+| 7 | 3 Players that win | Horizontal bars of extra points per match for each rating point, for forward, midfielder, defender | Ranked by size; feeds the package figure | Top-four rating against Liverpool's for the chosen group; correlation; biggest skill gap |
+| 8 | 3 | Horizontal bars of the top-four skill gap for the chosen group's five key skills | Ranked by size | |
+| 9 | 3 | Table: top-four benchmark against Liverpool, per group | Exact values | |
+| 10 | 3 | Table: age and potential, top four against the rest | Exact values | |
+| 11 | 4 Who to sign | Horizontal bars of extra points per season: one forward, two midfielders, a new back line; largest on top | Ranked by size; settles the one-package choice | Extra points for each package against Liverpool's gap to the top four |
+| 12 | 4 | Table: shortlist ranked by fit score | Exact values | |
+| 13 | 4 | Table: pass-on list with the reason | Exact values | |
+
+### Screen drawings
+
 <One text wireframe per screen, with the framed question each section
 answers and the chart chosen for it. Drawn with `/dashkit:design`.>
 
