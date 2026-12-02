@@ -1,10 +1,10 @@
-# Project: <dashboard name>
+# Project: Liverpool 2016: who to sign
 
-<One sentence: who the dashboard is for and the decision it helps them make.>
+A dashboard for Liverpool FC's Sporting Director to open before the end-of-season review and use in the room, to decide which one signing package to fund this summer (2016): one new forward, two midfielders, or a new back line.
 
 | | |
 |---|---|
-| Stakeholder | <name and role, from the brief> |
+| Stakeholder | Brendan Rodgers, Sporting Director, Liverpool FC (`briefs/stakeholder-email.md`) |
 | Database | `pitchside` on the course server |
 | Spec | `spec.md` (the source of truth for what to build) |
 | Design | `design.md` (each screen as drawn, and the style rules) |
