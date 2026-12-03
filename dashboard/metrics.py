@@ -143,6 +143,7 @@ _STYLE_BASE = """
     totals AS (
         SELECT league_id, season, team_api_id,
                SUM(CASE WHEN gf > ga THEN 3 WHEN gf = ga THEN 1 ELSE 0 END) AS points,
+               COUNT(*) AS played,
                SUM(gf) - SUM(ga) AS gd, SUM(gf) AS gf
         FROM sides
         WHERE league_id = ANY(:leagues) AND season BETWEEN :s_from AND :s_to
@@ -156,12 +157,16 @@ _STYLE_BASE = """
         FROM totals t
     ),
     styled AS (
-        SELECT r.league_id, r.season, r.team_api_id, r.position, a.*
+        SELECT r.league_id, r.season, r.team_api_id, r.position,
+               r.points::float / r.played AS ppm, a.*
         FROM ranked r
         JOIN LATERAL (
             SELECT buildupplayspeed, buildupplaypassing, chancecreationpassing,
                    chancecreationcrossing, chancecreationshooting, defencepressure,
-                   defenceaggression, defenceteamwidth
+                   defenceaggression, defenceteamwidth,
+                   buildupplayspeedclass, buildupplaypassingclass,
+                   chancecreationpassingclass, chancecreationshootingclass,
+                   defencepressureclass, defenceaggressionclass
             FROM team_attributes ta
             WHERE ta.team_api_id = r.team_api_id AND ta.date <= r.season_start
             ORDER BY ta.date DESC LIMIT 1
@@ -272,4 +277,95 @@ def style_gap_league(
         ORDER BY rating
         """,
         _style_params(season_from, season_to),
+    )
+
+
+# ---- M6: style classes ----------------------------------------------------
+
+# A class with fewer team-seasons than this is marked "too few teams".
+MIN_CLASS_TEAM_SEASONS = 10
+
+_CLASS_LONG = """
+    , classes AS (
+        SELECT s.league_id, s.season, s.team_api_id, s.ppm, v.style, v.class
+        FROM styled s
+        CROSS JOIN LATERAL (VALUES
+            ('buildupplayspeedclass', s.buildupplayspeedclass),
+            ('buildupplaypassingclass', s.buildupplaypassingclass),
+            ('chancecreationpassingclass', s.chancecreationpassingclass),
+            ('chancecreationshootingclass', s.chancecreationshootingclass),
+            ('defencepressureclass', s.defencepressureclass),
+            ('defenceaggressionclass', s.defenceaggressionclass)
+        ) AS v(style, class)
+        WHERE v.class IS NOT NULL
+    ),
+    results AS (
+        SELECT style, class, COUNT(*) AS team_seasons, AVG(ppm) AS points_per_match,
+               COUNT(*) < :min_n AS too_few
+        FROM classes GROUP BY style, class
+    )
+"""
+
+
+def style_class_results(
+    engine: sqlalchemy.Engine,
+    season_from: str = STYLE_FIRST_SEASON,
+    season_to: str = STYLE_LAST_SEASON,
+) -> pd.DataFrame:
+    """M6: points per match for each style class, big five, 2010/11 onward.
+
+    One row per style per class: team-seasons in the class, average points
+    per match, and `too_few` (True under 10 team-seasons: show "too few teams").
+    """
+    return read_sql(
+        engine,
+        _STYLE_BASE
+        + _CLASS_LONG
+        + """
+        SELECT style, class, team_seasons, points_per_match, too_few
+        FROM results ORDER BY style, points_per_match DESC
+        """,
+        {**_style_params(season_from, season_to), "min_n": MIN_CLASS_TEAM_SEASONS},
+    )
+
+
+def style_class_liverpool(
+    engine: sqlalchemy.Engine,
+    season: str = STYLE_LAST_SEASON,
+    season_from: str = STYLE_FIRST_SEASON,
+    season_to: str = STYLE_LAST_SEASON,
+) -> pd.DataFrame:
+    """M6, Liverpool view: Liverpool's class on each style against the best class.
+
+    One row per style: Liverpool's class (read from the same record as M4) and
+    that class's points per match, the best class (among those with enough
+    teams) and its points per match, and the gap (best minus Liverpool's).
+    """
+    return read_sql(
+        engine,
+        _STYLE_BASE
+        + _CLASS_LONG
+        + """
+        , lfc AS (
+            SELECT style, class FROM classes
+            WHERE team_api_id = 8650 AND league_id = 1729 AND season = :season
+        ),
+        best AS (
+            SELECT DISTINCT ON (style) style, class, points_per_match
+            FROM results WHERE NOT too_few
+            ORDER BY style, points_per_match DESC
+        )
+        SELECT l.style, l.class, r.points_per_match,
+               b.class AS best_class, b.points_per_match AS best_points_per_match,
+               b.points_per_match - r.points_per_match AS gap
+        FROM lfc l
+        JOIN results r ON r.style = l.style AND r.class = l.class
+        JOIN best b ON b.style = l.style
+        ORDER BY l.style
+        """,
+        {
+            **_style_params(season_from, season_to),
+            "min_n": MIN_CLASS_TEAM_SEASONS,
+            "season": season,
+        },
     )
