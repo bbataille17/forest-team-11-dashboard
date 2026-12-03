@@ -120,3 +120,156 @@ def top_four_gap(engine: sqlalchemy.Engine) -> pd.DataFrame:
         ORDER BY season, ord
         """,
     )
+
+
+# ---- M4 and M5: team style ------------------------------------------------
+
+# The team_attributes record starts in February 2010, so style figures begin
+# with the 2010/11 season. Build-up dribbling is left out (mostly empty).
+STYLE_FIRST_SEASON = "2010/2011"
+STYLE_LAST_SEASON = "2015/2016"
+
+# Shared steps: each big-five team-season with its final position and its
+# style ratings, read from the latest record on or before the season's first
+# match (a team with no such record is left out).
+_STYLE_BASE = """
+    WITH sides AS (
+        SELECT league_id, season, home_team_api_id AS team_api_id,
+               home_team_goal AS gf, away_team_goal AS ga FROM match
+        UNION ALL
+        SELECT league_id, season, away_team_api_id,
+               away_team_goal, home_team_goal FROM match
+    ),
+    totals AS (
+        SELECT league_id, season, team_api_id,
+               SUM(CASE WHEN gf > ga THEN 3 WHEN gf = ga THEN 1 ELSE 0 END) AS points,
+               SUM(gf) - SUM(ga) AS gd, SUM(gf) AS gf
+        FROM sides
+        WHERE league_id = ANY(:leagues) AND season BETWEEN :s_from AND :s_to
+        GROUP BY league_id, season, team_api_id
+    ),
+    ranked AS (
+        SELECT t.*, RANK() OVER (PARTITION BY league_id, season
+                                 ORDER BY points DESC, gd DESC, gf DESC) AS position,
+               (SELECT MIN(date) FROM match m
+                 WHERE m.league_id = t.league_id AND m.season = t.season) AS season_start
+        FROM totals t
+    ),
+    styled AS (
+        SELECT r.league_id, r.season, r.team_api_id, r.position, a.*
+        FROM ranked r
+        JOIN LATERAL (
+            SELECT buildupplayspeed, buildupplaypassing, chancecreationpassing,
+                   chancecreationcrossing, chancecreationshooting, defencepressure,
+                   defenceaggression, defenceteamwidth
+            FROM team_attributes ta
+            WHERE ta.team_api_id = r.team_api_id AND ta.date <= r.season_start
+            ORDER BY ta.date DESC LIMIT 1
+        ) a ON TRUE
+    ),
+    long AS (
+        SELECT s.league_id, s.season, s.team_api_id, s.position, v.rating, v.value
+        FROM styled s
+        CROSS JOIN LATERAL (VALUES
+            ('buildupplayspeed', s.buildupplayspeed),
+            ('buildupplaypassing', s.buildupplaypassing),
+            ('chancecreationpassing', s.chancecreationpassing),
+            ('chancecreationcrossing', s.chancecreationcrossing),
+            ('chancecreationshooting', s.chancecreationshooting),
+            ('defencepressure', s.defencepressure),
+            ('defenceaggression', s.defenceaggression),
+            ('defenceteamwidth', s.defenceteamwidth)
+        ) AS v(rating, value)
+    )
+"""
+
+
+def _style_params(season_from: str, season_to: str) -> dict:
+    """Season range for the style queries, never starting before 2010/11."""
+    return {
+        "leagues": list(BIG_FIVE),
+        "s_from": max(season_from, STYLE_FIRST_SEASON),
+        "s_to": season_to,
+    }
+
+
+def style_rating(
+    engine: sqlalchemy.Engine,
+    season_from: str = STYLE_FIRST_SEASON,
+    season_to: str = STYLE_LAST_SEASON,
+) -> pd.DataFrame:
+    """M4: each team's style ratings, per season.
+
+    One row per team per season per rating (eight ratings), 2010/11 onward.
+    A season range that starts earlier is cut back to 2010/11.
+    """
+    return read_sql(
+        engine,
+        _STYLE_BASE
+        + """
+        SELECT l.league_id, l.season, l.team_api_id, tm.team_long_name AS team_name,
+               l.rating, l.value
+        FROM long l JOIN team tm ON tm.team_api_id = l.team_api_id
+        WHERE l.value IS NOT NULL
+        ORDER BY l.league_id, l.season, l.team_api_id, l.rating
+        """,
+        _style_params(season_from, season_to),
+    )
+
+
+def style_gap_liverpool(
+    engine: sqlalchemy.Engine,
+    season_from: str = STYLE_FIRST_SEASON,
+    season_to: str = STYLE_LAST_SEASON,
+) -> pd.DataFrame:
+    """M5, Liverpool view: Liverpool's rating minus the Premier League top-four average.
+
+    One row per season per rating: Liverpool's value, the top-four average and
+    the gap (positive = above the top four, a strength to keep).
+    """
+    return read_sql(
+        engine,
+        _STYLE_BASE
+        + """
+        SELECT season, rating,
+               MAX(CASE WHEN team_api_id = 8650 THEN value END) AS liverpool,
+               AVG(CASE WHEN position <= 4 THEN value END) AS top_four_avg,
+               MAX(CASE WHEN team_api_id = 8650 THEN value END)
+                 - AVG(CASE WHEN position <= 4 THEN value END) AS gap
+        FROM long
+        WHERE league_id = 1729
+        GROUP BY season, rating
+        HAVING MAX(CASE WHEN team_api_id = 8650 THEN value END) IS NOT NULL
+        ORDER BY season, rating
+        """,
+        _style_params(season_from, season_to),
+    )
+
+
+def style_gap_league(
+    engine: sqlalchemy.Engine,
+    season_from: str = STYLE_FIRST_SEASON,
+    season_to: str = STYLE_LAST_SEASON,
+) -> pd.DataFrame:
+    """M5, league-wide view: top-four teams minus all other teams, big five.
+
+    One row per rating, over every team-season in the range: the top-four
+    average, the rest's average, the gap, and how many team-seasons were used.
+    """
+    return read_sql(
+        engine,
+        _STYLE_BASE
+        + """
+        SELECT rating,
+               AVG(CASE WHEN position <= 4 THEN value END) AS top_four_avg,
+               AVG(CASE WHEN position > 4 THEN value END) AS rest_avg,
+               AVG(CASE WHEN position <= 4 THEN value END)
+                 - AVG(CASE WHEN position > 4 THEN value END) AS gap,
+               COUNT(*) AS team_seasons
+        FROM long
+        WHERE value IS NOT NULL
+        GROUP BY rating
+        ORDER BY rating
+        """,
+        _style_params(season_from, season_to),
+    )
