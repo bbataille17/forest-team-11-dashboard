@@ -192,3 +192,19 @@ def position_group_rating(engine: sqlalchemy.Engine) -> pd.DataFrame:
         """,
         {"leagues": list(BIG_FIVE)},
     )
+
+
+# ---- M11: top-four benchmark ----------------------------------------------
+
+def top_four_benchmark(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """M11: the rating a top-four team typically fields in each position group.
+
+    The benchmark is the average M9 group rating across top-four team-seasons
+    (M1 position 1 to 4) in the big five, all seasons. Liverpool's 2015/16 M9
+    sits alongside.
+
+    One row per group (forward, midfielder, defender) with the columns
+    position_group, benchmark, team_seasons (top-four team-seasons averaged)
+    and liverpool.
+    """
+    raise NotImplementedError("Issue #13")
