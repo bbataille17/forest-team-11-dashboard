@@ -1,5 +1,7 @@
 """M7, M8, M9: player rating on the day, position group, group rating."""
 
+import functools
+
 import pytest
 
 from dashboard import metrics
@@ -161,10 +163,13 @@ GROUP BY grp
 """
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def benchmark(engine):
-    """Hands back a loader, so a failing metric fails the test, not its setup."""
-    return lambda: metrics.top_four_benchmark(engine).set_index("position_group")
+    """Hands back a loader, so a failing metric fails the test, not its setup.
+
+    The figure is calculated on first use and shared by the tests in this file.
+    """
+    return functools.cache(lambda: metrics.top_four_benchmark(engine).set_index("position_group"))
 
 
 @pytest.fixture(scope="module")
