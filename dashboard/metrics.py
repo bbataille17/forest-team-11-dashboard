@@ -207,4 +207,15 @@ def top_four_benchmark(engine: sqlalchemy.Engine) -> pd.DataFrame:
     position_group, benchmark, team_seasons (top-four team-seasons averaged)
     and liverpool.
     """
-    raise NotImplementedError("Issue #13")
+    ratings = position_group_rating(engine)
+    ratings = ratings[ratings["position_group"] != "goalkeeper"]
+    top_four = final_table(engine).query("position <= 4")[["league_id", "season", "team_api_id"]]
+
+    benchmark = (
+        ratings.merge(top_four, on=["league_id", "season", "team_api_id"])
+        .groupby("position_group", as_index=False)
+        .agg(benchmark=("rating", "mean"), team_seasons=("rating", "size"))
+    )
+    liverpool = ratings.query("team_api_id == 8650 and season == '2015/2016'")
+    liverpool = liverpool[["position_group", "rating"]].rename(columns={"rating": "liverpool"})
+    return benchmark.merge(liverpool, on="position_group")
