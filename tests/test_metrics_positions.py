@@ -1,5 +1,7 @@
 """M7, M8, M9: player rating on the day, position group, group rating."""
 
+import functools
+
 import pytest
 
 from dashboard import metrics
@@ -80,3 +82,134 @@ def test_every_big_five_team_season_has_group_ratings(groups):
     """AC-11 relies on all 784 big-five team-seasons being covered."""
     defenders = groups[groups.position_group == "defender"]
     assert len(defenders[["league_id", "season", "team_api_id"]].drop_duplicates()) == 784
+
+
+# ---- M11: top-four benchmark ----------------------------------------------
+
+BIG_FIVE = "1729, 4769, 7809, 10257, 21518"
+GROUPS = ("forward", "midfielder", "defender")
+
+# A second road to M11: a team is top four when fewer than four teams in its
+# league-season finished strictly above it (no ranking function), and lineups
+# are read slot by slot from each match row turned into JSON (not the metric's
+# own column list).
+INDEPENDENT_M11 = f"""
+WITH results AS (
+    SELECT m.league_id, m.season, s.team,
+           SUM(CASE WHEN s.gf > s.ga THEN 3 WHEN s.gf = s.ga THEN 1 ELSE 0 END) AS pts,
+           SUM(s.gf - s.ga) AS gd, SUM(s.gf) AS gf
+    FROM match m CROSS JOIN LATERAL (VALUES
+        (m.home_team_api_id, m.home_team_goal, m.away_team_goal),
+        (m.away_team_api_id, m.away_team_goal, m.home_team_goal)) s(team, gf, ga)
+    WHERE m.league_id IN ({BIG_FIVE})
+    GROUP BY m.league_id, m.season, s.team
+),
+wanted AS (
+    SELECT a.league_id, a.season, a.team, TRUE AS top_four
+    FROM results a
+    WHERE (SELECT COUNT(*) FROM results b
+           WHERE b.league_id = a.league_id AND b.season = a.season
+             AND (b.pts, b.gd, b.gf) > (a.pts, a.gd, a.gf)) < 4
+    UNION ALL
+    SELECT 1729, '2015/2016', 8650, FALSE
+),
+sides AS MATERIALIZED (
+    SELECT w.top_four, w.season, w.team, m.id AS mid, m.date, s.side,
+           to_jsonb(m) AS j
+    FROM wanted w
+    JOIN match m ON m.league_id = w.league_id AND m.season = w.season
+    JOIN LATERAL (VALUES ('home', m.home_team_api_id),
+                         ('away', m.away_team_api_id)) s(side, team)
+      ON s.team = w.team
+),
+slots AS (
+    SELECT sd.top_four, sd.season, sd.team, sd.mid, sd.date,
+           (sd.j ->> (sd.side || '_player_' || k))::bigint AS pid,
+           (sd.j ->> (sd.side || '_player_y' || k))::int AS y
+    FROM sides sd CROSS JOIN generate_series(1, 11) k
+),
+rated AS (
+    SELECT sl.top_four, sl.season, sl.team, sl.mid, sl.y,
+           (SELECT pa.overall_rating FROM player_attributes pa
+            WHERE pa.player_api_id = sl.pid AND pa.date <= sl.date
+            ORDER BY pa.date DESC LIMIT 1) AS r
+    FROM slots sl
+),
+full_sides AS (
+    SELECT top_four, team, mid FROM rated
+    WHERE y IS NOT NULL AND r IS NOT NULL
+    GROUP BY top_four, team, mid HAVING COUNT(*) = 11
+),
+per_match AS (
+    SELECT rt.top_four, rt.season, rt.team, rt.mid,
+           CASE WHEN rt.y BETWEEN 2 AND 4 THEN 'defender'
+                WHEN rt.y BETWEEN 5 AND 8 THEN 'midfielder'
+                WHEN rt.y BETWEEN 9 AND 11 THEN 'forward' END AS grp,
+           AVG(rt.r) AS side_rating
+    FROM rated rt JOIN full_sides f USING (top_four, team, mid)
+    GROUP BY 1, 2, 3, 4, 5
+),
+per_team_season AS (
+    SELECT top_four, season, team, grp, AVG(side_rating) AS rating
+    FROM per_match WHERE grp IS NOT NULL
+    GROUP BY top_four, season, team, grp
+)
+SELECT grp AS position_group,
+       (AVG(rating) FILTER (WHERE top_four))::float AS benchmark,
+       COUNT(*) FILTER (WHERE top_four) AS team_seasons,
+       (AVG(rating) FILTER (WHERE NOT top_four))::float AS liverpool
+FROM per_team_season
+GROUP BY grp
+"""
+
+
+@pytest.fixture(scope="module")
+def benchmark(engine):
+    """Hands back a loader, so a failing metric fails the test, not its setup.
+
+    The figure is calculated on first use and shared by the tests in this file.
+    """
+    return functools.cache(lambda: metrics.top_four_benchmark(engine).set_index("position_group"))
+
+
+@pytest.fixture(scope="module")
+def independent_benchmark(engine):
+    return metrics.read_sql(engine, INDEPENDENT_M11).set_index("position_group")
+
+
+def test_ac6_top_four_benchmarks(benchmark):
+    """Liverpool 2015/16 beside the top-four benchmark, group by group."""
+    on_screen = benchmark()
+    expected = {
+        "forward": (80.24, 81.07),
+        "midfielder": (77.14, 79.30),
+        "defender": (77.44, 77.97),
+    }
+    assert sorted(on_screen.index) == sorted(GROUPS)
+    for group, (liverpool, target) in expected.items():
+        assert on_screen.loc[group, "liverpool"] == pytest.approx(liverpool, abs=0.005)
+        assert on_screen.loc[group, "benchmark"] == pytest.approx(target, abs=0.005)
+
+
+def test_ac13_benchmarks_160_team_seasons(benchmark):
+    """Big five, all seasons: 5 leagues x 8 seasons x 4 teams."""
+    on_screen = benchmark()
+    expected = {"forward": 81.07, "midfielder": 79.30, "defender": 77.97}
+    for group, target in expected.items():
+        assert on_screen.loc[group, "team_seasons"] == 160
+        assert on_screen.loc[group, "benchmark"] == pytest.approx(target, abs=0.005)
+
+
+def test_ac13_benchmarks_reconcile_with_independent_sql(benchmark, independent_benchmark):
+    on_screen = benchmark()
+    for group in GROUPS:
+        assert on_screen.loc[group, "team_seasons"] == independent_benchmark.loc[group, "team_seasons"]
+        assert on_screen.loc[group, "benchmark"] == pytest.approx(
+            independent_benchmark.loc[group, "benchmark"])
+
+
+def test_ac6_liverpool_beside_benchmark_reconciles(benchmark, independent_benchmark):
+    on_screen = benchmark()
+    for group in GROUPS:
+        assert on_screen.loc[group, "liverpool"] == pytest.approx(
+            independent_benchmark.loc[group, "liverpool"])
