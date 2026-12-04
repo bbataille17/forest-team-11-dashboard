@@ -35,6 +35,10 @@ def about(engine: sqlalchemy.Engine) -> pd.DataFrame:
 # England, France, Germany, Italy, Spain: the big five leagues the spec covers.
 BIG_FIVE = (1729, 4769, 7809, 10257, 21518)
 
+# Liverpool, and the season under review.
+LIVERPOOL = 8650
+REVIEW_SEASON = "2015/2016"
+
 
 def final_table(engine: sqlalchemy.Engine) -> pd.DataFrame:
     """M1 and M2: the final table of every big-five league-season.
@@ -207,8 +211,8 @@ def top_four_benchmark(engine: sqlalchemy.Engine) -> pd.DataFrame:
     position_group, benchmark, team_seasons (top-four team-seasons averaged)
     and liverpool.
     """
-    ratings = position_group_rating(engine)
-    ratings = ratings[ratings["position_group"] != "goalkeeper"]
+    # No package signs a goalkeeper, so that group has no benchmark.
+    ratings = position_group_rating(engine).query("position_group != 'goalkeeper'")
     top_four = final_table(engine).query("position <= 4")[["league_id", "season", "team_api_id"]]
 
     benchmark = (
@@ -216,6 +220,6 @@ def top_four_benchmark(engine: sqlalchemy.Engine) -> pd.DataFrame:
         .groupby("position_group", as_index=False)
         .agg(benchmark=("rating", "mean"), team_seasons=("rating", "size"))
     )
-    liverpool = ratings.query("team_api_id == 8650 and season == '2015/2016'")
+    liverpool = ratings.query("team_api_id == @LIVERPOOL and season == @REVIEW_SEASON")
     liverpool = liverpool[["position_group", "rating"]].rename(columns={"rating": "liverpool"})
     return benchmark.merge(liverpool, on="position_group")
