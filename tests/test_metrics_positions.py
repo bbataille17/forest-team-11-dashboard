@@ -161,9 +161,10 @@ GROUP BY grp
 """
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def benchmark(engine):
-    return metrics.top_four_benchmark(engine).set_index("position_group")
+    """Hands back a loader, so a failing metric fails the test, not its setup."""
+    return lambda: metrics.top_four_benchmark(engine).set_index("position_group")
 
 
 @pytest.fixture(scope="module")
@@ -173,33 +174,37 @@ def independent_benchmark(engine):
 
 def test_ac6_top_four_benchmarks(benchmark):
     """Liverpool 2015/16 beside the top-four benchmark, group by group."""
+    on_screen = benchmark()
     expected = {
         "forward": (80.24, 81.07),
         "midfielder": (77.14, 79.30),
         "defender": (77.44, 77.97),
     }
-    assert sorted(benchmark.index) == sorted(GROUPS)
+    assert sorted(on_screen.index) == sorted(GROUPS)
     for group, (liverpool, target) in expected.items():
-        assert benchmark.loc[group, "liverpool"] == pytest.approx(liverpool, abs=0.005)
-        assert benchmark.loc[group, "benchmark"] == pytest.approx(target, abs=0.005)
+        assert on_screen.loc[group, "liverpool"] == pytest.approx(liverpool, abs=0.005)
+        assert on_screen.loc[group, "benchmark"] == pytest.approx(target, abs=0.005)
 
 
 def test_ac13_benchmarks_160_team_seasons(benchmark):
     """Big five, all seasons: 5 leagues x 8 seasons x 4 teams."""
+    on_screen = benchmark()
     expected = {"forward": 81.07, "midfielder": 79.30, "defender": 77.97}
     for group, target in expected.items():
-        assert benchmark.loc[group, "team_seasons"] == 160
-        assert benchmark.loc[group, "benchmark"] == pytest.approx(target, abs=0.005)
+        assert on_screen.loc[group, "team_seasons"] == 160
+        assert on_screen.loc[group, "benchmark"] == pytest.approx(target, abs=0.005)
 
 
 def test_ac13_benchmarks_reconcile_with_independent_sql(benchmark, independent_benchmark):
+    on_screen = benchmark()
     for group in GROUPS:
-        assert benchmark.loc[group, "team_seasons"] == independent_benchmark.loc[group, "team_seasons"]
-        assert benchmark.loc[group, "benchmark"] == pytest.approx(
+        assert on_screen.loc[group, "team_seasons"] == independent_benchmark.loc[group, "team_seasons"]
+        assert on_screen.loc[group, "benchmark"] == pytest.approx(
             independent_benchmark.loc[group, "benchmark"])
 
 
 def test_ac6_liverpool_beside_benchmark_reconciles(benchmark, independent_benchmark):
+    on_screen = benchmark()
     for group in GROUPS:
-        assert benchmark.loc[group, "liverpool"] == pytest.approx(
+        assert on_screen.loc[group, "liverpool"] == pytest.approx(
             independent_benchmark.loc[group, "liverpool"])
