@@ -223,3 +223,47 @@ def top_four_benchmark(engine: sqlalchemy.Engine) -> pd.DataFrame:
     liverpool = ratings.query("team_api_id == @LIVERPOOL and season == @REVIEW_SEASON")
     liverpool = liverpool[["position_group", "rating"]].rename(columns={"rating": "liverpool"})
     return benchmark.merge(liverpool, on="position_group")
+
+
+# ---- M13: age and potential ------------------------------------------------
+
+def age_potential(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """M13: average age and potential of a team's starters, by team-season.
+
+    Age is the match date minus the player's birthday, in years (days divided
+    by 365.25). Potential comes from the same record M7 uses for the rating:
+    the player's latest record on or before the match date. A starter whose
+    record has no potential is left out of both averages.
+
+    One row per big-five team per season, with the columns league_id, season,
+    team_api_id, team_name, age, potential and starters (starter appearances
+    averaged). Join to final_table (M1) to compare top four with the rest.
+    """
+    return read_sql(
+        engine,
+        f"""
+        WITH slots AS (
+            {_lineup_slots()}
+        ),
+        starters AS (
+            SELECT s.league_id, s.season, s.team_api_id,
+                   (s.date::date - pl.birthday::date) / 365.25 AS age,
+                   p.potential
+            FROM slots s
+            JOIN player pl ON pl.player_api_id = s.player_api_id
+            JOIN LATERAL (
+                SELECT pa.potential FROM player_attributes pa
+                WHERE pa.player_api_id = s.player_api_id AND pa.date <= s.date
+                ORDER BY pa.date DESC LIMIT 1
+            ) p ON p.potential IS NOT NULL
+            WHERE s.league_id = ANY(:leagues)
+        )
+        SELECT st.league_id, st.season, st.team_api_id, tm.team_long_name AS team_name,
+               AVG(st.age)::float AS age, AVG(st.potential)::float AS potential,
+               COUNT(*) AS starters
+        FROM starters st JOIN team tm ON tm.team_api_id = st.team_api_id
+        GROUP BY st.league_id, st.season, st.team_api_id, tm.team_long_name
+        ORDER BY st.league_id, st.season, st.team_api_id
+        """,
+        {"leagues": list(BIG_FIVE)},
+    )
