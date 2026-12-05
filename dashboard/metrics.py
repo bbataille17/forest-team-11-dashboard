@@ -267,3 +267,75 @@ def age_potential(engine: sqlalchemy.Engine) -> pd.DataFrame:
         """,
         {"leagues": list(BIG_FIVE)},
     )
+
+
+# ---- M12: attribute gap ----------------------------------------------------
+
+# The five skills that matter most in each position group.
+KEY_SKILLS = {
+    "forward": ("finishing", "shot_power", "positioning", "ball_control", "dribbling"),
+    "midfielder": ("short_passing", "long_passing", "vision", "ball_control", "stamina"),
+    "defender": ("marking", "standing_tackle", "interceptions", "heading_accuracy", "strength"),
+}
+
+
+def attribute_gap(engine: sqlalchemy.Engine, season: str | None = None) -> pd.DataFrame:
+    """M12: which skills separate top-four starters from the rest, by position group.
+
+    For each key skill of a group, the average among starters (each match
+    appearance counts) of top-four teams, the average among starters of all
+    other big-five teams, and the gap (top four minus the rest). Each starter's
+    skills come from the record M7 uses: his latest on or before the match
+    date (when two records share a date, the one with the higher id). Starters
+    without a lineup position are skipped (M8). Top four means
+    position 1 to 4 in that league-season's final table (M1).
+
+    All big-five seasons unless `season` (such as "2015/2016") is given.
+    One row per group per key skill (15 rows): position_group, skill,
+    top_four, rest, gap.
+    """
+    skills = sorted({s for group in KEY_SKILLS.values() for s in group})
+    columns = ", ".join(f"pa.{s}" for s in skills)
+    totals = ", ".join(f"SUM(p.{s})::float AS {s}_sum, COUNT(p.{s}) AS {s}_n" for s in skills)
+    per_team = read_sql(
+        engine,
+        f"""
+        WITH slots AS (
+            {_lineup_slots()}
+        ),
+        grouped AS (
+            SELECT league_id, season, team_api_id, player_api_id, date,
+                   CASE WHEN y BETWEEN 2 AND 4 THEN 'defender'
+                        WHEN y BETWEEN 5 AND 8 THEN 'midfielder'
+                        WHEN y BETWEEN 9 AND 11 THEN 'forward' END AS position_group
+            FROM slots
+            WHERE league_id = ANY(:leagues) AND y IS NOT NULL
+              AND (CAST(:season AS text) IS NULL OR season = :season)
+        )
+        SELECT g.league_id, g.season, g.team_api_id, g.position_group, {totals}
+        FROM grouped g
+        JOIN LATERAL (
+            SELECT {columns} FROM player_attributes pa
+            WHERE pa.player_api_id = g.player_api_id AND pa.date <= g.date
+            ORDER BY pa.date DESC, pa.id DESC LIMIT 1
+        ) p ON TRUE
+        WHERE g.position_group IS NOT NULL
+        GROUP BY g.league_id, g.season, g.team_api_id, g.position_group
+        """,
+        {"leagues": list(BIG_FIVE), "season": season},
+    )
+
+    top_four = final_table(engine).query("position <= 4")[["league_id", "season", "team_api_id"]]
+    top_four = top_four.assign(top_four=True)
+    per_team = per_team.merge(top_four, on=["league_id", "season", "team_api_id"], how="left")
+    per_team["top_four"] = per_team["top_four"].fillna(False).astype(bool)
+
+    rows = []
+    for group, group_skills in KEY_SKILLS.items():
+        part = per_team[per_team.position_group == group]
+        for skill in group_skills:
+            sums = part.groupby("top_four")[f"{skill}_sum"].sum()
+            counts = part.groupby("top_four")[f"{skill}_n"].sum()
+            top, rest = sums[True] / counts[True], sums[False] / counts[False]
+            rows.append((group, skill, top, rest, top - rest))
+    return pd.DataFrame(rows, columns=["position_group", "skill", "top_four", "rest", "gap"])
