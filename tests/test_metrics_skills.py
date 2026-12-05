@@ -1,7 +1,8 @@
-"""M13: age and potential of starters, top-four teams against the rest."""
+"""M12 and M13: skill gaps, and age and potential, top-four teams against the rest."""
 
 import functools
 
+import pandas as pd
 import pytest
 
 from dashboard import metrics
@@ -149,3 +150,124 @@ def test_liverpool_2015_16_reconciles_with_independent_sql(age_potential, engine
     assert len(liverpool) == 1
     assert liverpool.iloc[0].age == pytest.approx(expected.age, abs=0.01)
     assert liverpool.iloc[0].potential == pytest.approx(expected.potential, abs=0.01)
+
+
+# ---- M12: attribute gap ----------------------------------------------------
+
+KEY_SKILLS = {
+    "forward": ("finishing", "shot_power", "positioning", "ball_control", "dribbling"),
+    "midfielder": ("short_passing", "long_passing", "vision", "ball_control", "stamina"),
+    "defender": ("marking", "standing_tackle", "interceptions", "heading_accuracy", "strength"),
+}
+
+
+@pytest.fixture(scope="module")
+def attribute_gap(engine):
+    """Hands back a loader, so a failing metric fails the test, not its setup."""
+    return functools.cache(lambda: metrics.attribute_gap(engine).set_index(["position_group", "skill"]))
+
+
+def test_ac12_key_skill_gaps(attribute_gap):
+    """Big five, all seasons: the six gaps the spec names."""
+    gaps = attribute_gap()["gap"]
+    expected = {
+        ("forward", "finishing"): 6.89,
+        ("forward", "shot_power"): 5.03,
+        ("midfielder", "vision"): 7.15,
+        ("midfielder", "stamina"): 3.63,
+        ("defender", "interceptions"): 6.40,
+        ("defender", "strength"): 2.34,
+    }
+    for key, value in expected.items():
+        assert gaps.loc[key] == pytest.approx(value, abs=0.05), key
+
+
+def test_attribute_gap_is_15_rows_five_skills_per_group(attribute_gap):
+    gaps = attribute_gap()
+    assert len(gaps) == 15
+    for group, skills in KEY_SKILLS.items():
+        assert sorted(gaps.loc[group].index) == sorted(skills)
+
+
+def test_gap_is_top_four_minus_the_rest(attribute_gap):
+    gaps = attribute_gap()
+    assert (gaps["top_four"] - gaps["rest"]).to_numpy() == pytest.approx(gaps["gap"].to_numpy())
+
+
+STARTERS_SQL = f"""
+WITH results AS (
+    SELECT m.league_id, m.season, s.team,
+           SUM(CASE WHEN s.gf > s.ga THEN 3 WHEN s.gf = s.ga THEN 1 ELSE 0 END) AS pts,
+           SUM(s.gf - s.ga) AS gd, SUM(s.gf) AS gf
+    FROM match m CROSS JOIN LATERAL (VALUES
+        (m.home_team_api_id, m.home_team_goal, m.away_team_goal),
+        (m.away_team_api_id, m.away_team_goal, m.home_team_goal)) s(team, gf, ga)
+    WHERE m.league_id IN ({BIG_FIVE}) AND m.season = :season
+    GROUP BY m.league_id, m.season, s.team
+),
+ranked AS (
+    SELECT a.league_id, a.season, a.team,
+           (SELECT COUNT(*) FROM results b
+            WHERE b.league_id = a.league_id AND b.season = a.season
+              AND (b.pts, b.gd, b.gf) > (a.pts, a.gd, a.gf)) < 4 AS top_four
+    FROM results a
+),
+starters AS (
+    SELECT r.top_four, m.date::date AS date,
+           (j.j ->> (s.side || '_player_' || k))::bigint AS pid,
+           (j.j ->> (s.side || '_player_y' || k))::int AS y
+    FROM ranked r
+    JOIN match m ON m.league_id = r.league_id AND m.season = r.season
+    JOIN LATERAL (VALUES ('home', m.home_team_api_id),
+                         ('away', m.away_team_api_id)) s(side, team)
+      ON s.team = r.team
+    CROSS JOIN LATERAL (SELECT to_jsonb(m) AS j) j
+    CROSS JOIN generate_series(1, 11) k
+)
+SELECT top_four, pid, date,
+       CASE WHEN y BETWEEN 2 AND 4 THEN 'defender'
+            WHEN y BETWEEN 5 AND 8 THEN 'midfielder'
+            WHEN y BETWEEN 9 AND 11 THEN 'forward' END AS position_group
+FROM starters WHERE y IS NOT NULL
+"""
+
+
+def _independent_m12(engine, season):
+    """A second road to M12: lineups from SQL, then each starter's latest record
+    on or before the match date found in pandas (merge_asof), not on the server.
+    Two records on one date: the higher id wins, as in the metric."""
+    starters = metrics.read_sql(engine, STARTERS_SQL, {"season": season})
+    starters = starters.dropna(subset=["position_group", "pid"]).copy()
+    starters["pid"] = starters["pid"].astype("int64")
+    starters["date"] = pd.to_datetime(starters["date"])
+    skills = sorted({k for ks in KEY_SKILLS.values() for k in ks})
+    records = metrics.read_sql(
+        engine,
+        f"SELECT id, player_api_id AS pid, date::date AS date, {', '.join(skills)} "
+        "FROM player_attributes WHERE player_api_id = ANY(:pids)",
+        {"pids": [int(p) for p in starters["pid"].unique()]},
+    )
+    records["date"] = pd.to_datetime(records["date"])
+    joined = pd.merge_asof(
+        starters.sort_values("date"), records.sort_values(["date", "id"]),
+        on="date", by="pid", direction="backward",
+    )
+    rows = []
+    for group, group_skills in KEY_SKILLS.items():
+        part = joined[joined.position_group == group]
+        for skill in group_skills:
+            means = part.groupby("top_four")[skill].mean()
+            rows.append((group, skill, means[True], means[False]))
+    return pd.DataFrame(rows, columns=["position_group", "skill", "top_four", "rest"]).set_index(
+        ["position_group", "skill"])
+
+
+def test_attribute_gap_reconciles_with_independent_road(engine):
+    """Big five, 2015/16 only (the server's 30-second limit rules out rebuilding
+    all eight seasons on the server): the same figures, found a different way."""
+    on_screen = metrics.attribute_gap(engine, season=SEASON).set_index(["position_group", "skill"])
+    independent = _independent_m12(engine, SEASON)
+    assert len(on_screen) == len(independent) == 15
+    for key in independent.index:
+        assert on_screen.loc[key, "top_four"] == pytest.approx(independent.loc[key, "top_four"], abs=0.01)
+        assert on_screen.loc[key, "rest"] == pytest.approx(independent.loc[key, "rest"], abs=0.01)
