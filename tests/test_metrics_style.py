@@ -76,3 +76,82 @@ def test_ac7_top_four_vs_rest_style(league_gap):
     assert got.loc["chancecreationshooting", "gap"] == pytest.approx(2.58, abs=0.005)
     assert got.loc["buildupplaypassing", "gap"] == pytest.approx(-4.47, abs=0.005)
     assert (got.team_seasons == 586).all()
+
+
+# ---- M6: style class results (issue #10) ----
+
+@pytest.fixture(scope="module")
+def classes(engine):
+    return metrics.style_class_results(engine)
+
+
+def _class(classes, style, name):
+    rows = classes[(classes["style"] == style) & (classes["class"] == name)]
+    assert len(rows) == 1
+    return rows.iloc[0]
+
+
+def test_m6_class_points_reconcile(engine, classes):
+    """M6 equals an independent SQL answer: Short build-up passing, points per match."""
+    expected = scalar(
+        engine,
+        """
+        WITH s AS (
+            SELECT league_id, season, team_api_id, SUM(pts)::float / COUNT(*) AS ppm
+            FROM (
+                SELECT league_id, season, home_team_api_id AS team_api_id,
+                       CASE WHEN home_team_goal > away_team_goal THEN 3
+                            WHEN home_team_goal = away_team_goal THEN 1 ELSE 0 END AS pts FROM match
+                UNION ALL
+                SELECT league_id, season, away_team_api_id,
+                       CASE WHEN away_team_goal > home_team_goal THEN 3
+                            WHEN home_team_goal = away_team_goal THEN 1 ELSE 0 END FROM match
+            ) x
+            WHERE league_id IN (1729, 4769, 7809, 10257, 21518) AND season >= '2010/2011'
+            GROUP BY league_id, season, team_api_id
+        )
+        SELECT AVG(s.ppm) FROM s
+        JOIN LATERAL (
+            SELECT buildupplaypassingclass AS c FROM team_attributes ta
+            WHERE ta.team_api_id = s.team_api_id
+              AND ta.date <= (SELECT MIN(date) FROM match m
+                              WHERE m.league_id = s.league_id AND m.season = s.season)
+            ORDER BY ta.date DESC LIMIT 1
+        ) a ON TRUE
+        WHERE a.c = 'Short'
+        """,
+    )
+    got = _class(classes, "buildupplaypassingclass", "Short").points_per_match
+    assert got == pytest.approx(expected)
+
+
+def test_ac8_buildup_passing_classes(classes):
+    got = {
+        c: _class(classes, "buildupplaypassingclass", c)
+        for c in ("Short", "Mixed", "Long")
+    }
+    assert [got[c].points_per_match for c in got] == pytest.approx(
+        [1.542, 1.365, 1.208], abs=0.0005
+    )
+    assert [got[c].team_seasons for c in got] == [60, 489, 37]
+
+
+def test_ac9_shooting_classes_too_few(classes):
+    lots = _class(classes, "chancecreationshootingclass", "Lots")
+    normal = _class(classes, "chancecreationshootingclass", "Normal")
+    little = _class(classes, "chancecreationshootingclass", "Little")
+    assert (lots.points_per_match, lots.team_seasons) == (pytest.approx(1.578, abs=0.0005), 95)
+    assert (normal.points_per_match, normal.team_seasons) == (pytest.approx(1.331, abs=0.0005), 482)
+    assert little.team_seasons == 9
+    assert little.too_few and not lots.too_few and not normal.too_few
+
+
+def test_ac10_liverpool_class_gap(engine):
+    lfc = metrics.style_class_liverpool(engine, season=SEASON).set_index("style")
+    passing = lfc.loc["buildupplaypassingclass"]
+    assert (passing["class"], passing.best_class) == ("Short", "Short")
+    assert passing.gap == pytest.approx(0.0, abs=0.0005)
+    shooting = lfc.loc["chancecreationshootingclass"]
+    assert (shooting["class"], shooting.best_class) == ("Normal", "Lots")
+    # Spec says 0.247 (subtracted from rounded class averages); exact is 0.2478.
+    assert shooting.gap == pytest.approx(0.247, abs=0.001)
