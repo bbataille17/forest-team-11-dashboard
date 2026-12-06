@@ -617,3 +617,112 @@ def style_class_liverpool(
             "season": season,
         },
     )
+
+
+# ---- M15, M16: player profile and fit score --------------------------------
+
+PROFILE_RECORD_DATE = "2016-07-07"   # each player's latest record on or before this date
+PROFILE_AGE_DATE = "2016-07-01"      # age is worked out on this date
+PROFILE_MIN_STARTS = 10
+
+
+def player_profile(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """M15: one row for each player with enough 2015/16 starts in the big five.
+
+    Included: players with at least 10 starts in 2015/16. Position group is
+    the M8 group he started in most often (a tie goes to the group name that
+    sorts first: defender, forward, midfielder); goalkeepers are left out,
+    since no signing package includes one. Club is the club of his most
+    recent start. Rating, potential and the key skills come from his latest
+    record on or before 2016-07-07 (two records on one date: the one that has a
+    rating, since some dates carry an empty twin; then the higher id).
+    Age is in years on 1 July 2016 (days divided by 365.25).
+
+    Columns: player_api_id, player_name, position_group, team_api_id, club,
+    starts, rating, potential, age, then the 14 key skills (M12's list).
+    """
+    skills = sorted({s for group in KEY_SKILLS.values() for s in group})
+
+    # Starts by player, position group and club, with the most recent start of each.
+    by_slot = read_sql(
+        engine,
+        f"""
+        WITH slots AS (
+            {_lineup_slots()}
+        )
+        SELECT player_api_id, team_api_id,
+               CASE WHEN y = 1 THEN 'goalkeeper'
+                    WHEN y BETWEEN 2 AND 4 THEN 'defender'
+                    WHEN y BETWEEN 5 AND 8 THEN 'midfielder'
+                    WHEN y BETWEEN 9 AND 11 THEN 'forward' END AS position_group,
+               COUNT(*) AS starts, MAX(date::date) AS last_date, MAX(match_api_id) AS last_match
+        FROM slots
+        WHERE league_id = ANY(:leagues) AND season = :season AND player_api_id IS NOT NULL
+        GROUP BY player_api_id, team_api_id, position_group
+        """,
+        {"leagues": list(BIG_FIVE), "season": REVIEW_SEASON},
+    )
+    by_slot["last_date"] = pd.to_datetime(by_slot["last_date"])
+
+    starts = by_slot.groupby("player_api_id")["starts"].sum()
+    starts = starts[starts >= PROFILE_MIN_STARTS]
+    by_slot = by_slot[by_slot.player_api_id.isin(starts.index)]
+
+    group = (
+        by_slot.dropna(subset=["position_group"])
+        .groupby(["player_api_id", "position_group"], as_index=False)["starts"].sum()
+        .sort_values(["player_api_id", "starts", "position_group"], ascending=[True, False, True])
+        .drop_duplicates("player_api_id")
+        .set_index("player_api_id")["position_group"]
+    )
+    club = (
+        by_slot.groupby(["player_api_id", "team_api_id"], as_index=False)[["last_date", "last_match"]].max()
+        .sort_values(["last_date", "last_match"])
+        .drop_duplicates("player_api_id", keep="last")
+        .set_index("player_api_id")["team_api_id"]
+    )
+    people = pd.concat([starts, group, club], axis=1, join="inner")
+    people = people[people.position_group.isin(KEY_SKILLS)]
+    pids = [int(p) for p in people.index]
+
+    details = read_sql(
+        engine,
+        f"""
+        SELECT pl.player_api_id, pl.player_name,
+               ((CAST(:age_date AS date) - pl.birthday::date) / 365.25)::float AS age,
+               pa.overall_rating AS rating, pa.potential, {', '.join('pa.' + s for s in skills)}
+        FROM player pl
+        LEFT JOIN LATERAL (
+            SELECT * FROM player_attributes p
+            WHERE p.player_api_id = pl.player_api_id AND p.date <= CAST(:cutoff AS date)
+            ORDER BY p.date DESC, (p.overall_rating IS NOT NULL) DESC, p.id DESC LIMIT 1
+        ) pa ON TRUE
+        WHERE pl.player_api_id = ANY(:pids)
+        """,
+        {"pids": pids, "cutoff": PROFILE_RECORD_DATE, "age_date": PROFILE_AGE_DATE},
+    ).set_index("player_api_id")
+    clubs = read_sql(
+        engine,
+        "SELECT team_api_id, team_long_name AS club FROM team WHERE team_api_id = ANY(:teams)",
+        {"teams": [int(t) for t in people["team_api_id"].unique()]},
+    ).set_index("team_api_id")
+
+    out = people.join(details).join(clubs, on="team_api_id")
+    columns = ["player_name", "position_group", "team_api_id", "club", "starts",
+               "rating", "potential", "age", *skills]
+    return out[columns].sort_index().reset_index()
+
+
+def fit_score(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """M16: how well each M15 player fits the skills that separate top-four starters.
+
+    The average of the player's M15 values on the five key skills of his
+    position group (the M12 list). One row per player: player_api_id,
+    player_name, position_group, club, fit_score.
+    """
+    players = player_profile(engine)
+    players["fit_score"] = float("nan")
+    for group, skills in KEY_SKILLS.items():
+        mine = players.position_group == group
+        players.loc[mine, "fit_score"] = players.loc[mine, list(skills)].mean(axis=1)
+    return players[["player_api_id", "player_name", "position_group", "club", "fit_score"]]
