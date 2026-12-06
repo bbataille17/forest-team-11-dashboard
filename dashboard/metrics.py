@@ -35,6 +35,10 @@ def about(engine: sqlalchemy.Engine) -> pd.DataFrame:
 # England, France, Germany, Italy, Spain: the big five leagues the spec covers.
 BIG_FIVE = (1729, 4769, 7809, 10257, 21518)
 
+# Liverpool, and the season under review.
+LIVERPOOL = 8650
+REVIEW_SEASON = "2015/2016"
+
 
 def final_table(engine: sqlalchemy.Engine) -> pd.DataFrame:
     """M1 and M2: the final table of every big-five league-season.
@@ -272,4 +276,147 @@ def style_gap_league(
         ORDER BY rating
         """,
         _style_params(season_from, season_to),
+    )
+
+
+# ---- M7, M8, M9: player rating on the day and position-group rating --------
+
+def _lineup_slots() -> str:
+    """The 22 lineup slots of a match as (side, slot, player, y) rows (SQL)."""
+    parts = []
+    for side in ("home", "away"):
+        for k in range(1, 12):
+            parts.append(
+                f"SELECT league_id, season, date, match_api_id, "
+                f"{side}_team_api_id AS team_api_id, {side}_player_{k} AS player_api_id, "
+                f"{side}_player_y{k} AS y, '{side}' AS side FROM match"
+            )
+    return "\nUNION ALL\n".join(parts)
+
+
+def position_group_rating(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """M7, M8, M9: average starter rating for each position group of a team-season.
+
+    M7: a starter's overall_rating from the latest record on or before the
+    match date. M8: the group from the lineup row coordinate y (1 goalkeeper,
+    2-4 defender, 5-8 midfielder, 9-11 forward). M9: the average of the
+    starters in the group for each match side, then the average across the
+    team's matches in the season. A side with fewer than 11 starters that have
+    a position and a rating is skipped.
+
+    One row per team per season per group, with the number of matches used.
+    """
+    return read_sql(
+        engine,
+        f"""
+        WITH slots AS (
+            {_lineup_slots()}
+        ),
+        rated AS (
+            SELECT s.league_id, s.season, s.team_api_id, s.match_api_id, s.side,
+                   CASE WHEN s.y = 1 THEN 'goalkeeper'
+                        WHEN s.y BETWEEN 2 AND 4 THEN 'defender'
+                        WHEN s.y BETWEEN 5 AND 8 THEN 'midfielder'
+                        WHEN s.y BETWEEN 9 AND 11 THEN 'forward' END AS position_group,
+                   p.overall_rating AS rating
+            FROM slots s
+            JOIN LATERAL (
+                SELECT pa.overall_rating FROM player_attributes pa
+                WHERE pa.player_api_id = s.player_api_id AND pa.date <= s.date
+                ORDER BY pa.date DESC LIMIT 1
+            ) p ON TRUE
+            WHERE s.league_id = ANY(:leagues) AND s.y IS NOT NULL
+              AND p.overall_rating IS NOT NULL
+        ),
+        full_sides AS (
+            SELECT match_api_id, side FROM rated
+            GROUP BY match_api_id, side HAVING COUNT(*) = 11
+        ),
+        per_side AS (
+            SELECT r.league_id, r.season, r.team_api_id, r.position_group,
+                   AVG(r.rating) AS side_rating
+            FROM rated r
+            JOIN full_sides f ON f.match_api_id = r.match_api_id AND f.side = r.side
+            WHERE r.position_group IS NOT NULL
+            GROUP BY r.league_id, r.season, r.team_api_id, r.match_api_id, r.side,
+                     r.position_group
+        )
+        SELECT p.league_id, p.season, p.team_api_id, tm.team_long_name AS team_name,
+               p.position_group, AVG(p.side_rating)::float AS rating, COUNT(*) AS matches
+        FROM per_side p JOIN team tm ON tm.team_api_id = p.team_api_id
+        GROUP BY p.league_id, p.season, p.team_api_id, tm.team_long_name, p.position_group
+        ORDER BY p.league_id, p.season, p.team_api_id, p.position_group
+        """,
+        {"leagues": list(BIG_FIVE)},
+    )
+
+
+# ---- M11: top-four benchmark ----------------------------------------------
+
+def top_four_benchmark(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """M11: the rating a top-four team typically fields in each position group.
+
+    The benchmark is the average M9 group rating across top-four team-seasons
+    (M1 position 1 to 4) in the big five, all seasons. Liverpool's 2015/16 M9
+    sits alongside.
+
+    One row per group (forward, midfielder, defender) with the columns
+    position_group, benchmark, team_seasons (top-four team-seasons averaged)
+    and liverpool.
+    """
+    # No package signs a goalkeeper, so that group has no benchmark.
+    ratings = position_group_rating(engine).query("position_group != 'goalkeeper'")
+    top_four = final_table(engine).query("position <= 4")[["league_id", "season", "team_api_id"]]
+
+    benchmark = (
+        ratings.merge(top_four, on=["league_id", "season", "team_api_id"])
+        .groupby("position_group", as_index=False)
+        .agg(benchmark=("rating", "mean"), team_seasons=("rating", "size"))
+    )
+    liverpool = ratings.query("team_api_id == @LIVERPOOL and season == @REVIEW_SEASON")
+    liverpool = liverpool[["position_group", "rating"]].rename(columns={"rating": "liverpool"})
+    return benchmark.merge(liverpool, on="position_group")
+
+
+# ---- M13: age and potential ------------------------------------------------
+
+def age_potential(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """M13: average age and potential of a team's starters, by team-season.
+
+    Age is the match date minus the player's birthday, in years (days divided
+    by 365.25). Potential comes from the same record M7 uses for the rating:
+    the player's latest record on or before the match date. A starter whose
+    record has no potential is left out of both averages.
+
+    One row per big-five team per season, with the columns league_id, season,
+    team_api_id, team_name, age, potential and starters (starter appearances
+    averaged). Join to final_table (M1) to compare top four with the rest.
+    """
+    return read_sql(
+        engine,
+        f"""
+        WITH slots AS (
+            {_lineup_slots()}
+        ),
+        starters AS (
+            SELECT s.league_id, s.season, s.team_api_id,
+                   (s.date::date - pl.birthday::date) / 365.25 AS age,
+                   p.potential
+            FROM slots s
+            JOIN player pl ON pl.player_api_id = s.player_api_id
+            JOIN LATERAL (
+                SELECT pa.potential FROM player_attributes pa
+                WHERE pa.player_api_id = s.player_api_id AND pa.date <= s.date
+                ORDER BY pa.date DESC LIMIT 1
+            ) p ON p.potential IS NOT NULL
+            WHERE s.league_id = ANY(:leagues)
+        )
+        SELECT st.league_id, st.season, st.team_api_id, tm.team_long_name AS team_name,
+               AVG(st.age)::float AS age, AVG(st.potential)::float AS potential,
+               COUNT(*) AS starters
+        FROM starters st JOIN team tm ON tm.team_api_id = st.team_api_id
+        GROUP BY st.league_id, st.season, st.team_api_id, tm.team_long_name
+        ORDER BY st.league_id, st.season, st.team_api_id
+        """,
+        {"leagues": list(BIG_FIVE)},
     )

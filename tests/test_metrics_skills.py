@@ -1,0 +1,151 @@
+"""M13: age and potential of starters, top-four teams against the rest."""
+
+import functools
+
+import pytest
+
+from dashboard import metrics
+
+LIVERPOOL = 8650
+SEASON = "2015/2016"
+BIG_FIVE = "1729, 4769, 7809, 10257, 21518"
+
+
+@pytest.fixture(scope="module")
+def age_potential(engine):
+    """Hands back a loader, so a failing metric fails the test, not its setup."""
+    return functools.cache(lambda: metrics.age_potential(engine))
+
+
+def _top_four_split(age_potential, engine, season=None):
+    """Average of the team-season figures, top four against the rest."""
+    rows = age_potential()
+    if season:
+        rows = rows[rows.season == season]
+    top = metrics.final_table(engine).query("position <= 4")[
+        ["league_id", "season", "team_api_id"]
+    ].assign(top_four=True)
+    rows = rows.merge(top, on=["league_id", "season", "team_api_id"], how="left")
+    rows["top_four"] = rows["top_four"].fillna(False).astype(bool)
+    return rows.groupby("top_four")[["age", "potential"]].mean()
+
+
+# A second road to M13, for one season (all eight together is too slow for the
+# server's 30-second limit): a team is top four when fewer than four teams in its
+# league-season finished strictly above it (no ranking function), lineups are
+# read slot by slot from each match row turned into JSON, and age is worked out
+# from seconds rather than a date subtraction.
+INDEPENDENT_M13 = f"""
+WITH results AS (
+    SELECT m.league_id, m.season, s.team,
+           SUM(CASE WHEN s.gf > s.ga THEN 3 WHEN s.gf = s.ga THEN 1 ELSE 0 END) AS pts,
+           SUM(s.gf - s.ga) AS gd, SUM(s.gf) AS gf
+    FROM match m CROSS JOIN LATERAL (VALUES
+        (m.home_team_api_id, m.home_team_goal, m.away_team_goal),
+        (m.away_team_api_id, m.away_team_goal, m.home_team_goal)) s(team, gf, ga)
+    WHERE m.league_id IN ({BIG_FIVE}) AND m.season = :season
+    GROUP BY m.league_id, m.season, s.team
+),
+ranked AS (
+    SELECT a.league_id, a.season, a.team,
+           (SELECT COUNT(*) FROM results b
+            WHERE b.league_id = a.league_id AND b.season = a.season
+              AND (b.pts, b.gd, b.gf) > (a.pts, a.gd, a.gf)) < 4 AS top_four
+    FROM results a
+),
+starters AS (
+    SELECT r.top_four, r.season, r.team, m.date,
+           (j.j ->> (s.side || '_player_' || k))::bigint AS pid
+    FROM ranked r
+    JOIN match m ON m.league_id = r.league_id AND m.season = r.season
+    JOIN LATERAL (VALUES ('home', m.home_team_api_id),
+                         ('away', m.away_team_api_id)) s(side, team)
+      ON s.team = r.team
+    CROSS JOIN LATERAL (SELECT to_jsonb(m) AS j) j
+    CROSS JOIN generate_series(1, 11) k
+),
+figures AS (
+    SELECT st.top_four, st.season, st.team,
+           EXTRACT(EPOCH FROM (st.date::timestamp - pl.birthday::timestamp))
+             / 86400.0 / 365.25 AS age,
+           (SELECT pa.potential FROM player_attributes pa
+            WHERE pa.player_api_id = st.pid AND pa.date <= st.date
+            ORDER BY pa.date DESC LIMIT 1) AS potential
+    FROM starters st JOIN player pl ON pl.player_api_id = st.pid
+),
+per_team_season AS (
+    SELECT top_four, season, team, AVG(age) AS age, AVG(potential) AS potential
+    FROM figures WHERE potential IS NOT NULL
+    GROUP BY top_four, season, team
+)
+SELECT top_four, AVG(age)::float AS age, AVG(potential)::float AS potential,
+       COUNT(*) AS team_seasons
+FROM per_team_season
+GROUP BY top_four
+"""
+
+
+@pytest.fixture(scope="module")
+def independent(engine):
+    return metrics.read_sql(engine, INDEPENDENT_M13, {"season": SEASON}).set_index("top_four")
+
+
+def test_ac14_age_potential_top_four_vs_rest(age_potential, engine):
+    """Big five, all seasons: the on-screen top-four and rest averages."""
+    split = _top_four_split(age_potential, engine)
+    assert split.loc[True, "age"] == pytest.approx(27.0, abs=0.2)
+    assert split.loc[False, "age"] == pytest.approx(27.1, abs=0.2)
+    assert split.loc[True, "potential"] == pytest.approx(83.0, abs=0.2)
+    assert split.loc[False, "potential"] == pytest.approx(77.5, abs=0.2)
+
+
+def test_ac14_reconciles_with_independent_sql(age_potential, engine, independent):
+    """Big five, 2015/16: top four against the rest, rebuilt a different way."""
+    split = _top_four_split(age_potential, engine, SEASON)
+    for flag in (True, False):
+        assert split.loc[flag, "age"] == pytest.approx(independent.loc[flag, "age"], abs=0.01)
+        assert split.loc[flag, "potential"] == pytest.approx(
+            independent.loc[flag, "potential"], abs=0.01)
+
+
+def test_one_row_per_big_five_team_season(age_potential):
+    """5 leagues, 8 seasons: 784 team-seasons, each listed once, none with a gap."""
+    rows = age_potential()
+    assert len(rows) == 784
+    assert not rows.duplicated(["league_id", "season", "team_api_id"]).any()
+    assert rows[["age", "potential"]].notna().all().all()
+
+
+def test_liverpool_2015_16_reconciles_with_independent_sql(age_potential, engine):
+    """One team-season, rebuilt a different way."""
+    expected = metrics.read_sql(
+        engine,
+        """
+        WITH sides AS (
+            SELECT m.date, to_jsonb(m) AS j, s.side
+            FROM match m
+            JOIN LATERAL (VALUES ('home', m.home_team_api_id),
+                                 ('away', m.away_team_api_id)) s(side, team)
+              ON s.team = :t
+            WHERE m.season = :season AND m.league_id = 1729
+        ),
+        starters AS (
+            SELECT sd.date, (sd.j ->> (sd.side || '_player_' || k))::bigint AS pid
+            FROM sides sd CROSS JOIN generate_series(1, 11) k
+        )
+        SELECT AVG(EXTRACT(EPOCH FROM (st.date::timestamp - pl.birthday::timestamp))
+                   / 86400.0 / 365.25)::float AS age,
+               AVG(pot.potential)::float AS potential
+        FROM starters st
+        JOIN player pl ON pl.player_api_id = st.pid
+        JOIN LATERAL (SELECT pa.potential FROM player_attributes pa
+                      WHERE pa.player_api_id = st.pid AND pa.date <= st.date
+                      ORDER BY pa.date DESC LIMIT 1) pot ON pot.potential IS NOT NULL
+        """,
+        {"t": LIVERPOOL, "season": SEASON},
+    ).iloc[0]
+    rows = age_potential()
+    liverpool = rows[(rows.team_api_id == LIVERPOOL) & (rows.season == SEASON)]
+    assert len(liverpool) == 1
+    assert liverpool.iloc[0].age == pytest.approx(expected.age, abs=0.01)
+    assert liverpool.iloc[0].potential == pytest.approx(expected.potential, abs=0.01)
