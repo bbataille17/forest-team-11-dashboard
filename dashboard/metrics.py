@@ -429,7 +429,27 @@ def package_value(
     liverpool, target, extra_points, and largest (True on the one package with
     the most extra points).
     """
-    raise NotImplementedError("Issue #16")
+    slope = rating_points_slope(engine)[["position_group", "slope"]]
+    ratings = top_four_benchmark(engine)[["position_group", "benchmark", "liverpool"]]
+    packages = pd.DataFrame(
+        [
+            ("One forward", "forward", 1, 2),
+            ("Two midfielders", "midfielder", 2, 4),
+            ("A new back line", "defender", 4, 4),
+        ],
+        columns=["package", "position_group", "signings", "starters"],
+    ).merge(slope, on="position_group").merge(ratings, on="position_group")
+
+    packages["target"] = packages.benchmark if signing_rating is None else signing_rating
+    packages["extra_points"] = (
+        packages.slope * 38 * (packages.signings / packages.starters)
+        * (packages.target - packages.liverpool)
+    )
+    packages["largest"] = packages.extra_points == packages.extra_points.max()
+    return packages[[
+        "package", "position_group", "signings", "starters", "slope",
+        "liverpool", "target", "extra_points", "largest",
+    ]]
 
 
 # ---- M13: age and potential ------------------------------------------------
