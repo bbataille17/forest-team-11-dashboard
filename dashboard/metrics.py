@@ -11,6 +11,7 @@ call the same functions and check their answers against the database.
 Add one function here for each figure your spec defines.
 """
 
+import numpy as np
 import pandas as pd
 import sqlalchemy
 from sqlalchemy import text
@@ -354,6 +355,34 @@ def position_group_rating(engine: sqlalchemy.Engine) -> pd.DataFrame:
         """,
         {"leagues": list(BIG_FIVE)},
     )
+
+
+# ---- M10: rating-to-points slope -------------------------------------------
+
+def rating_points_slope(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """M10: how many points per match one more rating point is worth, per group.
+
+    A straight-line fit of points per match (M2, y) on the group's average
+    rating (M9, x) over every big-five team-season, 2008/09 to 2015/16.
+
+    One row per position group (defender, midfielder, forward) with the slope
+    (points per match per rating point), the correlation and the number of
+    team-seasons used.
+    """
+    ppm = final_table(engine)[["league_id", "season", "team_api_id", "points_per_match"]]
+    ratings = position_group_rating(engine)
+    ratings = ratings[ratings.position_group != "goalkeeper"]
+    joined = ratings.merge(ppm, on=["league_id", "season", "team_api_id"])
+    rows = []
+    for group, g in joined.groupby("position_group"):
+        slope, _ = np.polyfit(g.rating, g.points_per_match, 1)
+        rows.append({
+            "position_group": group,
+            "slope": float(slope),
+            "correlation": float(np.corrcoef(g.rating, g.points_per_match)[0, 1]),
+            "team_seasons": len(g),
+        })
+    return pd.DataFrame(rows, columns=["position_group", "slope", "correlation", "team_seasons"])
 
 
 # ---- M11: top-four benchmark ----------------------------------------------
