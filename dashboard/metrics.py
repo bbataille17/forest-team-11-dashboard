@@ -412,6 +412,26 @@ def top_four_benchmark(engine: sqlalchemy.Engine) -> pd.DataFrame:
     return benchmark.merge(liverpool, on="position_group")
 
 
+# ---- M14: package value ----------------------------------------------------
+
+def package_value(
+    engine: sqlalchemy.Engine, signing_rating: float | None = None
+) -> pd.DataFrame:
+    """M14: extra points per season each signing package would add for Liverpool.
+
+    Extra points = slope (M10) x 38 x (k / n) x (target minus Liverpool's
+    2015/16 M9). Forward: k=1, n=2. Midfield: k=2, n=4. Back line: k=4, n=4.
+    The target is the top-four benchmark (M11) unless a signing rating is given,
+    in which case that rating is used for every package.
+
+    One row per package (one forward, two midfielders, a new back line) with
+    the columns package, position_group, signings (k), starters (n), slope,
+    liverpool, target, extra_points, and largest (True on the one package with
+    the most extra points).
+    """
+    raise NotImplementedError("Issue #16")
+
+
 # ---- M13: age and potential ------------------------------------------------
 
 def age_potential(engine: sqlalchemy.Engine) -> pd.DataFrame:
