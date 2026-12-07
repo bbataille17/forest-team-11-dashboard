@@ -1,18 +1,11 @@
-# Dashboard Template
+# Liverpool 2016: who to sign
 
-A template for a Streamlit dashboard on the course PostgreSQL server: the
-connection already set up for Streamlit Community Cloud, a data layer, and a
-test suite.
+A Streamlit dashboard for Liverpool FC's Sporting Director to compare signing
+packages and shortlist or pass on players before the 2016 end-of-season review.
 
 **Live app:** https://forest-team-11-dashboard-nzyyj9wrxgtehwmlo4owjl.streamlit.app/
 
 ---
-
-## Start a project from it
-
-On GitHub, **Use this template → Create a new repository**, or ask Claude Code:
-
-> *"Create a **public** GitHub repository called `<section>-team-<n>-dashboard` from the template `wfu-martin/dashboard-template`, and clone it here."*
 
 ## Run it on your laptop
 
