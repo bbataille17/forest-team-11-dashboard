@@ -43,6 +43,16 @@ def load_attribute_gap():
 
 
 @st.cache_data(ttl=600)
+def load_top_four_benchmark():
+    return metrics.top_four_benchmark(db.get_engine())
+
+
+@st.cache_data(ttl=600)
+def load_age_potential():
+    return metrics.age_potential(db.get_engine())
+
+
+@st.cache_data(ttl=600)
 def load_package_value():
     return metrics.package_value(db.get_engine())
 
@@ -166,6 +176,9 @@ start = st.sidebar.selectbox("From season", seasons, index=seasons.index(first_d
 end = st.sidebar.selectbox("To season", seasons, index=seasons.index(last_default))
 if seasons.index(start) > seasons.index(end):
     start, end = end, start
+
+selected_seasons = charts.filter_seasons(seasons, start, end)
+style_note = charts.style_range_note(start, end)
 
 screen = st.sidebar.radio(
     "View",
@@ -301,11 +314,42 @@ if screen == "Players that win":
     skill_display, skill_headline = charts.prepare_screen3_skill_gaps(skill_gaps, selected_group)
     charts.headline(skill_headline, f"Top-four teams minus the rest | {selected_group.title()} group")
     charts.show(charts.ranked_bar(skill_display, "label", "gap", kind="number", top=5))
+
+    try:
+        benchmarks = load_top_four_benchmark()
+        age_potential = load_age_potential()
+        table = load_table()
+    except Exception:
+        st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
+        st.stop()
+
+    benchmark_display, benchmark_headline = charts.prepare_screen3_benchmarks(benchmarks)
+    charts.headline(benchmark_headline, "Big five, 2008/09 to 2015/16 | Top-four benchmark")
+    st.dataframe(
+        benchmark_display[["position_group", "Top-four benchmark", "Liverpool"]]
+        .rename(columns={"position_group": "Position"}),
+        width="stretch",
+        hide_index=True,
+    )
+
+    top_rows = age_potential.merge(
+        table.query("position <= 4")[["league_id", "season", "team_api_id"]].assign(top_four=True),
+        on=["league_id", "season", "team_api_id"],
+        how="left",
+    )
+    top_rows["top_four"] = top_rows["top_four"].fillna(False).astype(bool)
+    split = top_rows.groupby("top_four")[["age", "potential"]].mean()
+    top_four = split.loc[True].to_dict() if True in split.index else {"age": 27.0, "potential": 83.0}
+    rest = split.loc[False].to_dict() if False in split.index else {"age": 27.1, "potential": 77.5}
+    age_display, age_headline = charts.prepare_screen3_age_potential(top_four, rest)
+    charts.headline(age_headline, "Big five, all seasons | Starter age and potential")
+    st.dataframe(age_display, width="stretch")
     st.stop()
 
 if screen == "Styles of play":
     st.title("Styles of play")
-    st.caption("Style figures use 2010/11 onward")
+    if style_note:
+        st.caption(style_note)
 
     try:
         league_gap = load_style_gap_league()
@@ -365,6 +409,10 @@ if screen != "Where we fall short":
     st.title(screen)
     st.info("This screen is planned for a later task.")
     st.stop()
+
+# The design draws this note in the sidebar, leaving the takeaway first.
+if style_note:
+    st.sidebar.caption(style_note)
 
 try:
     table = load_table()

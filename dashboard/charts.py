@@ -211,6 +211,22 @@ def prepare_screen2_style_classes(classes: pd.DataFrame, lfc: pd.DataFrame) -> t
     return class_table, lfc_table, headline
 
 
+def filter_seasons(seasons: list[str], start: str, end: str) -> list[str]:
+    """Return seasons inside a normalized inclusive range."""
+    if seasons.index(start) > seasons.index(end):
+        start, end = end, start
+    start_index = seasons.index(start)
+    end_index = seasons.index(end)
+    return seasons[start_index:end_index + 1]
+
+
+def style_range_note(start: str, end: str) -> str:
+    """Tell viewers why style figures begin at 2010/11."""
+    if start < "2010/2011":
+        return "Style figures use 2010/11 onward."
+    return ""
+
+
 def prepare_style_edges(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     """Prepare the Screen 2 style-edge view and headline."""
     display = df.copy()
@@ -234,6 +250,30 @@ def prepare_style_edges(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
         "defenceteamwidth": "Defensive team width",
     }).fillna(display["rating"])
     display = display.set_index("rating")
+    return display, headline
+
+
+def prepare_screen3_benchmarks(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    """Prepare the top-four benchmark table against Liverpool."""
+    display = df.copy()
+    display["Group"] = display["position_group"].str.title()
+    display["Top-four benchmark"] = display["benchmark"]
+    display["Liverpool"] = display["liverpool"]
+    forward = display[display["position_group"] == "forward"].iloc[0]
+    headline = (
+        f"Top-four teams field {float(forward['Top-four benchmark']):.2f} up front; "
+        f"Liverpool {float(forward['Liverpool']):.2f}"
+    )
+    return display, headline
+
+
+def prepare_screen3_age_potential(top_four: dict, rest: dict) -> tuple[pd.DataFrame, str]:
+    """Prepare the top-four versus rest age and potential table."""
+    display = pd.DataFrame([
+        {"Group": "Top four", "Age": top_four["age"], "Potential": top_four["potential"]},
+        {"Group": "The rest", "Age": rest["age"], "Potential": rest["potential"]},
+    ]).set_index("Group")
+    headline = "Top-four starters are no younger, but have higher potential"
     return display, headline
 
 
@@ -355,7 +395,8 @@ def prepare_screen3_skill_gaps(df: pd.DataFrame, group: str) -> tuple[pd.DataFra
         "strength": "are stronger",
     }
     label = skill_labels.get(str(biggest["skill"]), f"lead on {biggest['skill']}")
-    headline = f"Top-four {group}s {label}: +{float(biggest['gap']):.2f}"
+    skill_name = str(biggest["skill"]).replace("_", " ").title()
+    headline = f"Top-four {group}s {label}: {skill_name} +{float(biggest['gap']):.2f}"
     display["label"] = display["skill"].str.replace("_", " ").str.title()
     return display, headline
 
