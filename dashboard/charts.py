@@ -224,6 +224,32 @@ def prepare_screen4_packages(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     return display, headline
 
 
+def prepare_screen4_pass_on(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    """Prepare pass-on rows and a headline for the selected position group."""
+    display = df.copy()
+    count = len(display)
+    names = display["player_name"].tolist()
+    group = display["position_group"].iloc[0] if "position_group" in display else "player"
+    if group in ("forward", "midfielder", "defender"):
+        plural = {"forward": "forwards", "midfielder": "midfielders", "defender": "defenders"}[group]
+    else:
+        plural = "players"
+    example = "Wayne Rooney" if "Wayne Rooney" in names else (names[0] if names else None)
+    headline = f"{count} {plural} to pass on" + (f", including {example}" if example else "")
+    return display, headline
+
+
+def format_pass_on_reasons(df: pd.DataFrame) -> pd.DataFrame:
+    """Make M18 reason labels readable on screen."""
+    display = df.copy()
+    display["reason"] = display["reason"].map({
+        "rating fell": "Rating fell",
+        "weak fit": "Weak fit",
+        "both": "Both",
+    }).fillna(display["reason"])
+    return display
+
+
 def prepare_screen4_shortlist(df: pd.DataFrame, group: str) -> tuple[pd.DataFrame, str]:
     """Prepare the ranked shortlist and Screen 4 Q12 headline."""
     display = df.sort_values("fit_score", ascending=False).reset_index(drop=True)
