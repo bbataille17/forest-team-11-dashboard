@@ -19,6 +19,34 @@ def test_ac11_screen3_slopes():
     assert display.set_index("position_group").loc["defender", "slope"] == 0.0831
 
 
+def test_ac13_screen3_benchmarks():
+    import pandas as pd
+
+    benchmarks = pd.DataFrame([
+        {"position_group": "forward", "benchmark": 81.07, "liverpool": 80.24, "team_seasons": 160},
+        {"position_group": "midfielder", "benchmark": 79.30, "liverpool": 77.14, "team_seasons": 160},
+        {"position_group": "defender", "benchmark": 77.97, "liverpool": 77.44, "team_seasons": 160},
+    ])
+    display, headline = charts.prepare_screen3_benchmarks(benchmarks)
+    assert display.set_index("position_group").benchmark.to_dict() == {
+        "forward": 81.07,
+        "midfielder": 79.30,
+        "defender": 77.97,
+    }
+    assert headline == "Top-four teams field 81.07 up front; Liverpool 80.24"
+
+
+def test_ac14_screen3_age_potential():
+    top_four = {"age": 27.0, "potential": 83.0}
+    rest = {"age": 27.1, "potential": 77.5}
+    display, headline = charts.prepare_screen3_age_potential(top_four, rest)
+    assert display.loc["Top four", "Age"] == 27.0
+    assert display.loc["The rest", "Age"] == 27.1
+    assert display.loc["Top four", "Potential"] == 83.0
+    assert display.loc["The rest", "Potential"] == 77.5
+    assert "higher potential" in headline
+
+
 def test_ac12_screen3_skill_gaps():
     skill_gaps = pd.DataFrame([
         {"position_group": "forward", "skill": "finishing", "gap": 6.89},
