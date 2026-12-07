@@ -58,5 +58,5 @@ def test_ac12_screen3_skill_gaps():
     ])
 
     display, headline = charts.prepare_screen3_skill_gaps(skill_gaps, "forward")
-    assert headline == "Top-four forwards finish better: +6.89"
+    assert headline == "Top-four forwards finish better: Finishing +6.89"
     assert display.iloc[0].to_dict()["gap"] == 6.89

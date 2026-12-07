@@ -383,7 +383,8 @@ def prepare_screen3_skill_gaps(df: pd.DataFrame, group: str) -> tuple[pd.DataFra
         "strength": "are stronger",
     }
     label = skill_labels.get(str(biggest["skill"]), f"lead on {biggest['skill']}")
-    headline = f"Top-four {group}s {label}: +{float(biggest['gap']):.2f}"
+    skill_name = str(biggest["skill"]).replace("_", " ").title()
+    headline = f"Top-four {group}s {label}: {skill_name} +{float(biggest['gap']):.2f}"
     display["label"] = display["skill"].str.replace("_", " ").str.title()
     return display, headline
 
