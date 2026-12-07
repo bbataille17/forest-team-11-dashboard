@@ -68,6 +68,11 @@ def load_shortlist(position_group: str, max_age: float | None = None, min_potent
     return metrics.shortlist(db.get_engine(), position_group, max_age=max_age, min_potential=min_potential)
 
 
+@st.cache_data(ttl=600)
+def load_pass_on(position_group: str):
+    return metrics.pass_on_list(db.get_engine(), position_group)
+
+
 def short(season: str) -> str:
     """"2015/2016" written as on screen, "2015/16"."""
     return f"{season[:5]}{season[-2:]}"
@@ -329,6 +334,24 @@ def screen_who_to_sign(first: str, last: str):
         shortlist_display[["player_name", "club", "rating", "age", "potential", "fit_score"]]
         .rename(columns={"player_name": "Player", "club": "Club", "rating": "Rating",
                          "age": "Age", "potential": "Potential", "fit_score": "Fit score"}),
+        width="stretch",
+        hide_index=True,
+    )
+
+    try:
+        pass_on_rows = load_pass_on("forward")
+    except Exception:
+        st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
+        st.stop()
+
+    pass_on_for_view = pass_on_rows.copy()
+    pass_on_for_view["position_group"] = "forward"
+    pass_on_display, pass_on_headline = charts.prepare_screen4_pass_on(pass_on_for_view)
+    pass_on_display = charts.format_pass_on_reasons(pass_on_display)
+    charts.headline(pass_on_headline, "Forward | highly rated, with a rating decline or weak fit")
+    st.dataframe(
+        pass_on_display[["player_name", "club", "rating", "reason"]]
+        .rename(columns={"player_name": "Player", "club": "Club", "rating": "Rating", "reason": "Reason"}),
         width="stretch",
         hide_index=True,
     )
