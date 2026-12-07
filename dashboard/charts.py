@@ -151,14 +151,27 @@ def gap_bar(
     return _house(fig, height=max(240, 34 * len(data) + 60))
 
 
-def trend_line(df: pd.DataFrame, date: str, value: str, kind: str = "money") -> go.Figure:
-    """Change over time: one line in the accent color, the latest value labeled."""
+def trend_line(
+    df: pd.DataFrame,
+    date: str,
+    value: str,
+    kind: str = "money",
+    hover: list[tuple[str, str]] | None = None,
+) -> go.Figure:
+    """Change over time: one line in the accent color, the latest value labeled.
+
+    hover: optional (column, label) pairs shown in the tooltip beside the
+    value, such as [("liverpool", "Liverpool"), ("top_four_avg", "Top four")].
+    """
     data = df.sort_values(date)
     d3 = _D3[_kind(kind, data[value].abs().max())]
-    fig = px.line(data, x=date, y=value)
+    fig = px.line(data, x=date, y=value, custom_data=[c for c, _ in hover or []])
+    extra = "".join(
+        f"<br>{label}: %{{customdata[{i}]:{d3}}}" for i, (_, label) in enumerate(hover or [])
+    )
     fig.update_traces(
         line={"color": ACCENT, "width": 3},
-        hovertemplate=f"%{{x}}: %{{y:{d3}}}<extra></extra>",
+        hovertemplate=f"%{{x}}: %{{y:{d3}}}{extra}<extra></extra>",
     )
     last = data.iloc[-1]
     fig.add_annotation(

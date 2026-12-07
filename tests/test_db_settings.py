@@ -87,6 +87,13 @@ def test_app_with_placeholder_password_asks_for_it_without_connecting(tmp_path, 
         example.replace('host = "datalake.databasevoyager.com"', 'host = "example.invalid"')
     )
     monkeypatch.chdir(tmp_path)
-    app = AppTest.from_file(str(ROOT / "streamlit_app.py"), default_timeout=10).run()
-    assert not app.exception
-    assert "paste the student password" in app.error[0].value
+    import streamlit as st
+
+    try:
+        app = AppTest.from_file(str(ROOT / "streamlit_app.py"), default_timeout=10).run()
+        assert not app.exception
+        assert "paste the student password" in app.error[0].value
+    finally:
+        # Streamlit remembers the secrets it first read for the whole session;
+        # forget this test's placeholder login so later app tests read the real one.
+        st.secrets._secrets = None
