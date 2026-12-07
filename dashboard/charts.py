@@ -225,6 +225,30 @@ def prepare_style_edges(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     return display, headline
 
 
+def prepare_screen3_benchmarks(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    """Prepare the top-four benchmark table against Liverpool."""
+    display = df.copy()
+    display["Group"] = display["position_group"].str.title()
+    display["Top-four benchmark"] = display["benchmark"]
+    display["Liverpool"] = display["liverpool"]
+    forward = display[display["position_group"] == "forward"].iloc[0]
+    headline = (
+        f"Top-four teams field {float(forward['Top-four benchmark']):.2f} up front; "
+        f"Liverpool {float(forward['Liverpool']):.2f}"
+    )
+    return display, headline
+
+
+def prepare_screen3_age_potential(top_four: dict, rest: dict) -> tuple[pd.DataFrame, str]:
+    """Prepare the top-four versus rest age and potential table."""
+    display = pd.DataFrame([
+        {"Group": "Top four", "Age": top_four["age"], "Potential": top_four["potential"]},
+        {"Group": "The rest", "Age": rest["age"], "Potential": rest["potential"]},
+    ]).set_index("Group")
+    headline = "Top-four starters are no younger, but have higher potential"
+    return display, headline
+
+
 def prepare_screen3_slopes(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     """Prepare the three position-group slopes and the Screen 3 headline."""
     display = df.copy()
