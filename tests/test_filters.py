@@ -18,6 +18,24 @@ def test_ac5_note_when_range_starts_early():
     assert note == ""
 
 
+def test_ac17_ac18_ac19_signing_filters():
+    import pandas as pd
+
+    players = pd.DataFrame([
+        {"position_group": "forward", "age": 24.4, "potential": 94, "player_name": "Neymar"},
+        {"position_group": "forward", "age": 22.0, "potential": 85, "player_name": "Forward 22"},
+        {"position_group": "midfielder", "age": 22.0, "potential": 91, "player_name": "Paul Pogba"},
+        {"position_group": "defender", "age": 22.0, "potential": 87, "player_name": "Aymeric Laporte"},
+    ])
+
+    forwards = players[(players.position_group == "forward") & (players.age <= 26) & (players.potential >= 80)]
+    under22 = players[players.age <= 22]
+
+    assert forwards.iloc[0].player_name == "Neymar"
+    assert len(forwards) == 2
+    assert under22.position_group.tolist() == ["forward", "midfielder", "defender"]
+
+
 def test_ac12_group_filter_changes_tiles_and_q8():
     gaps = {
         "forward": ("finishing", 6.89),

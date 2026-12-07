@@ -106,6 +106,13 @@ screen = st.sidebar.radio(
 
 if screen == "Who to sign":
     st.title("Who to sign")
+    signing_group = st.sidebar.radio(
+        "Signing position",
+        ["forward", "midfielder", "defender"],
+        format_func=str.title,
+    )
+    max_age = st.sidebar.slider("Maximum age", min_value=18, max_value=40, value=26, step=1)
+    min_potential = st.sidebar.slider("Minimum potential", min_value=60, max_value=99, value=80, step=1)
 
     try:
         packages = load_package_value()
@@ -138,13 +145,13 @@ if screen == "Who to sign":
     st.subheader("Shortlist")
     try:
         profiles = load_player_profile()
-        shortlist_rows = load_shortlist("forward", max_age=26, min_potential=80)
+        shortlist_rows = load_shortlist(signing_group, max_age=float(max_age), min_potential=float(min_potential))
     except Exception:
         st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
         st.stop()
 
-    shortlist_display, shortlist_headline = charts.prepare_screen4_shortlist(shortlist_rows, "forward")
-    charts.headline(shortlist_headline, "Forward | maximum age 26 | minimum potential 80")
+    shortlist_display, shortlist_headline = charts.prepare_screen4_shortlist(shortlist_rows, signing_group)
+    charts.headline(shortlist_headline, f"{signing_group.title()} | maximum age {max_age} | minimum potential {min_potential}")
     st.caption(f"{len(profiles):,} players profiled")
     st.dataframe(
         shortlist_display[["player_name", "club", "rating", "age", "potential", "fit_score"]]
@@ -155,16 +162,16 @@ if screen == "Who to sign":
     )
 
     try:
-        pass_on_rows = load_pass_on("forward")
+        pass_on_rows = load_pass_on(signing_group)
     except Exception:
         st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
         st.stop()
 
     pass_on_for_view = pass_on_rows.copy()
-    pass_on_for_view["position_group"] = "forward"
+    pass_on_for_view["position_group"] = signing_group
     pass_on_display, pass_on_headline = charts.prepare_screen4_pass_on(pass_on_for_view)
     pass_on_display = charts.format_pass_on_reasons(pass_on_display)
-    charts.headline(pass_on_headline, "Forward | highly rated, with a rating decline or weak fit")
+    charts.headline(pass_on_headline, f"{signing_group.title()} | highly rated, with a rating decline or weak fit")
     st.dataframe(
         pass_on_display[["player_name", "club", "rating", "reason"]]
         .rename(columns={"player_name": "Player", "club": "Club", "rating": "Rating", "reason": "Reason"}),
