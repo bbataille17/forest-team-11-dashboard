@@ -32,6 +32,11 @@ def load_attribute_gap():
     return metrics.attribute_gap(db.get_engine())
 
 
+@st.cache_data(ttl=600)
+def load_package_value():
+    return metrics.package_value(db.get_engine())
+
+
 seasons = [f"{year}/{year + 1}" for year in range(2008, 2016)]
 
 st.sidebar.title("Liverpool FC")
@@ -50,6 +55,38 @@ screen = st.sidebar.radio(
         "Who to sign",
     ],
 )
+
+if screen == "Who to sign":
+    st.title("Who to sign")
+
+    try:
+        packages = load_package_value()
+    except Exception:
+        st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
+        st.stop()
+
+    display, headline = charts.prepare_screen4_packages(packages)
+    charts.headline(headline, "Liverpool 2015/16 | Extra points per season")
+
+    charts.kpi_row([
+        {
+            "label": row["package"],
+            "value": float(row["extra_points"]),
+            "kind": "number",
+            "versus": "pts/season",
+        }
+        for _, row in display.iterrows()
+    ])
+
+    st.subheader("One-package choice")
+    left, right = st.columns([3, 1])
+    with left:
+        charts.show(charts.ranked_bar(display, "package", "extra_points", kind="number", top=3))
+    with right:
+        st.caption("Assumptions")
+        for assumption in charts.package_assumptions():
+            st.markdown(f"- {assumption}")
+    st.stop()
 
 if screen == "Players that win":
     st.title("Players that win")

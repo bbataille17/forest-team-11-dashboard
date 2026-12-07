@@ -213,6 +213,26 @@ def prepare_screen3_slopes(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     return display, headline
 
 
+def prepare_screen4_packages(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    """Prepare ranked signing packages and the one-package headline."""
+    display = df.sort_values("extra_points", ascending=False).reset_index(drop=True)
+    largest = display.iloc[0]
+    headline = (
+        f"{largest['package']} add the most: "
+        f"+{float(largest['extra_points']):.2f} points a season"
+    )
+    return display, headline
+
+
+def package_assumptions() -> list[str]:
+    """The three plain-language assumptions beside the package figure."""
+    return [
+        "The signing is rated at the top-four benchmark.",
+        "The signing replaces an average starter.",
+        "The rating-to-points link is straight-line.",
+    ]
+
+
 def prepare_screen3_skill_gaps(df: pd.DataFrame, group: str) -> tuple[pd.DataFrame, str]:
     """Prepare one position group's five skill gaps and headline."""
     display = df[df["position_group"] == group].copy()
