@@ -213,6 +213,38 @@ def prepare_screen3_slopes(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     return display, headline
 
 
+def prepare_screen1_style_bars(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    """Prepare Liverpool-vs-top-four style gaps for Screen 1."""
+    display = df.copy()
+    labels = {
+        "buildupplayspeed": "Build-up speed",
+        "buildupplaypassing": "Build-up passing",
+        "chancecreationpassing": "Chance creation passing",
+        "chancecreationcrossing": "Chance creation crossing",
+        "chancecreationshooting": "Chance creation shooting",
+        "defencepressure": "Defensive pressure",
+        "defenceaggression": "Defensive aggression",
+        "defenceteamwidth": "Defensive team width",
+    }
+    display["label"] = display["rating"].map(labels).fillna(display["rating"])
+    display = display.set_index("rating")
+    speed = display.loc["buildupplayspeed"] if "buildupplayspeed" in display.index else None
+    crossing = display.loc["chancecreationcrossing"] if "chancecreationcrossing" in display.index else None
+    speed_text = "Build-up speed is a strength to keep" if speed is not None and speed["gap"] > 0 else "Build-up speed needs review"
+    crossing_text = "crossing is a shortfall to fix" if crossing is not None and crossing["gap"] < 0 else "crossing is a strength to keep"
+    return display, f"{speed_text}; {crossing_text}"
+
+
+def prepare_screen1_position_bars(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    """Prepare Liverpool-vs-benchmark position gaps for Screen 1."""
+    display = df.copy()
+    display["gap"] = display["liverpool"] - display["benchmark"]
+    display["label"] = display["position_group"].str.title()
+    widest = display.loc[display["gap"].idxmin()]
+    headline = f"{widest['label']} is the widest rating gap to the top four"
+    return display, headline
+
+
 def prepare_screen4_packages(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     """Prepare ranked signing packages and the one-package headline."""
     display = df.sort_values("extra_points", ascending=False).reset_index(drop=True)
