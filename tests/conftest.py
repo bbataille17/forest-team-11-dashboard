@@ -8,11 +8,24 @@ note saying so, and the offline tests still run.
 from pathlib import Path
 
 import pytest
+import streamlit as st
 from sqlalchemy import text
 
 from dashboard import db
 
 SECRETS = Path(__file__).resolve().parent.parent / ".streamlit" / "secrets.toml"
+
+
+@pytest.fixture(autouse=True)
+def forget_streamlit_memory():
+    """Each test starts with nothing Streamlit remembered from an earlier one.
+
+    One test opens the app with a placeholder password; without this, later
+    app tests would still see it and show the password message.
+    """
+    st.secrets._secrets = None  # saved connection details (private to Streamlit)
+    st.cache_resource.clear()  # saved database connection
+    st.cache_data.clear()  # saved query results
 
 
 @pytest.fixture(scope="session")

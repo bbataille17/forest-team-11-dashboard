@@ -312,7 +312,7 @@ if screen == "Styles of play":
     st.subheader("Style classes")
     shown_classes = class_table[["style_label", "class", "points_per_match", "team_seasons", "display_value"]].copy()
     shown_classes["team_seasons"] = shown_classes["display_value"]
-    shown_classes = shown_classes[["style", "class", "points_per_match", "team_seasons"]]
+    shown_classes = shown_classes[["style_label", "class", "points_per_match", "team_seasons"]]
     shown_classes = shown_classes.rename(columns={"style_label": "Style", "class": "Class", "points_per_match": "Points per match", "team_seasons": "Team-seasons"})
     st.dataframe(shown_classes, width="stretch", hide_index=True)
 
