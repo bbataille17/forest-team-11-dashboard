@@ -43,6 +43,31 @@ def load_style_gap_league():
     return metrics.style_gap_league(db.get_engine())
 
 
+@st.cache_data(ttl=600)
+def load_rating_points_slope():
+    return metrics.rating_points_slope(db.get_engine())
+
+
+@st.cache_data(ttl=600)
+def load_attribute_gap():
+    return metrics.attribute_gap(db.get_engine())
+
+
+@st.cache_data(ttl=600)
+def load_package_value():
+    return metrics.package_value(db.get_engine())
+
+
+@st.cache_data(ttl=600)
+def load_player_profile():
+    return metrics.player_profile(db.get_engine())
+
+
+@st.cache_data(ttl=600)
+def load_shortlist(position_group: str, max_age: float | None = None, min_potential: float | None = None):
+    return metrics.shortlist(db.get_engine(), position_group, max_age=max_age, min_potential=min_potential)
+
+
 def short(season: str) -> str:
     """"2015/2016" written as on screen, "2015/16"."""
     return f"{season[:5]}{season[-2:]}"
@@ -200,15 +225,120 @@ def screen_styles_of_play(first: str, last: str):
     ))
 
 
-def coming_later(first: str, last: str):
-    st.info("This screen is planned for a later task.")
+def screen_players_that_win(first: str, last: str):
+    """Q7 and Q8: rating slopes and skill gaps."""
+    st.title("Players that win")
+    selected_group = st.sidebar.radio(
+        "Position group",
+        ["forward", "midfielder", "defender"],
+        format_func=str.title,
+        horizontal=False,
+    )
+
+    try:
+        slopes = load_rating_points_slope()
+        skill_gaps = load_attribute_gap()
+    except Exception:
+        st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
+        st.stop()
+
+    slope_display, slope_headline = charts.prepare_screen3_slopes(slopes)
+    charts.headline(slope_headline, "Big five, 2008/09 to 2015/16 | Points per match per rating point")
+
+    selected = skill_gaps[skill_gaps.position_group == selected_group]
+    biggest_skill = selected.nlargest(1, "gap").iloc[0]
+    chosen_slopes = slopes.set_index("position_group")
+    charts.kpi_row([
+        {
+            "label": "Top-four rating vs Liverpool",
+            "value": 81.07 if selected_group == "forward" else (79.30 if selected_group == "midfielder" else 77.97),
+            "kind": "number",
+        },
+        {
+            "label": "Correlation",
+            "value": float(chosen_slopes.loc[selected_group, "correlation"]),
+            "kind": "number",
+        },
+        {
+            "label": "Biggest skill gap",
+            "value": float(biggest_skill["gap"]),
+            "kind": "number",
+            "delta": float(biggest_skill["gap"]),
+            "versus": str(biggest_skill["skill"]).replace("_", " "),
+        },
+    ])
+
+    st.subheader("Rating points and team success")
+    charts.show(charts.ranked_bar(
+        slope_display,
+        "label",
+        "slope",
+        kind="ratio",
+        top=3,
+    ))
+
+    skill_display, skill_headline = charts.prepare_screen3_skill_gaps(skill_gaps, selected_group)
+    charts.headline(skill_headline, f"Top-four teams minus the rest | {selected_group.title()} group")
+    charts.show(charts.ranked_bar(skill_display, "label", "gap", kind="number", top=5))
+
+
+def screen_who_to_sign(first: str, last: str):
+    """Q11 and Q12: the package choice and shortlist."""
+    st.title("Who to sign")
+
+    try:
+        packages = load_package_value()
+    except Exception:
+        st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
+        st.stop()
+
+    display, headline = charts.prepare_screen4_packages(packages)
+    charts.headline(headline, "Liverpool 2015/16 | Extra points per season")
+
+    charts.kpi_row([
+        {
+            "label": row["package"],
+            "value": float(row["extra_points"]),
+            "kind": "number",
+            "versus": "pts/season",
+        }
+        for _, row in display.iterrows()
+    ])
+
+    st.subheader("One-package choice")
+    left, right = st.columns([3, 1])
+    with left:
+        charts.show(charts.ranked_bar(display, "package", "extra_points", kind="number", top=3))
+    with right:
+        st.caption("Assumptions")
+        for assumption in charts.package_assumptions():
+            st.markdown(f"- {assumption}")
+
+    st.subheader("Shortlist")
+    try:
+        profiles = load_player_profile()
+        shortlist_rows = load_shortlist("forward", max_age=26, min_potential=80)
+    except Exception:
+        st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
+        st.stop()
+
+    shortlist_display, shortlist_headline = charts.prepare_screen4_shortlist(shortlist_rows, "forward")
+    charts.headline(shortlist_headline, "Forward | maximum age 26 | minimum potential 80")
+    st.caption(f"{len(profiles):,} players profiled")
+    st.dataframe(
+        shortlist_display[["player_name", "club", "rating", "age", "potential", "fit_score"]]
+        .rename(columns={"player_name": "Player", "club": "Club", "rating": "Rating",
+                         "age": "Age", "potential": "Potential", "fit_score": "Fit score"}),
+        width="stretch",
+        hide_index=True,
+    )
 
 
 SCREENS = {
     "Where we fall short": screen_where_we_fall_short,
     "Styles of play": screen_styles_of_play,
-    "Players that win": coming_later,
-    "Who to sign, who to pass on": coming_later,
+    "Players that win": screen_players_that_win,
+    "Who to sign, who to pass on": screen_who_to_sign,
 }
 
 def season_picker() -> tuple[str, str]:

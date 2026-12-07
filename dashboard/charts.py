@@ -239,6 +239,71 @@ def prepare_style_edges(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     return display, headline
 
 
+def prepare_screen3_slopes(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    """Prepare the three position-group slopes and the Screen 3 headline."""
+    display = df.copy()
+    display["label"] = display["position_group"].str.title()
+    biggest = display.nlargest(1, "slope").iloc[0]
+    plural = {
+        "forward": "Forwards",
+        "midfielder": "Midfielders",
+        "defender": "Defenders",
+    }
+    headline = (
+        f"{plural[biggest['position_group']]} turn rating into points fastest: "
+        f"{float(biggest['slope']):.3f} points per match"
+    )
+    return display, headline
+
+
+def prepare_screen4_packages(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    """Prepare ranked signing packages and the one-package headline."""
+    display = df.sort_values("extra_points", ascending=False).reset_index(drop=True)
+    largest = display.iloc[0]
+    headline = (
+        f"{largest['package']} add the most: "
+        f"+{float(largest['extra_points']):.2f} points a season"
+    )
+    return display, headline
+
+
+def prepare_screen4_shortlist(df: pd.DataFrame, group: str) -> tuple[pd.DataFrame, str]:
+    """Prepare the ranked shortlist and Screen 4 Q12 headline."""
+    display = df.sort_values("fit_score", ascending=False).reset_index(drop=True)
+    first = display.iloc[0]
+    labels = {"forward": "Top forward", "midfielder": "Top midfielder", "defender": "Top defender"}
+    headline = f"{labels[group]} target: {first['player_name']}, fit {float(first['fit_score']):.1f}"
+    return display, headline
+
+
+def package_assumptions() -> list[str]:
+    """The three plain-language assumptions beside the package figure."""
+    return [
+        "The signing is rated at the top-four benchmark.",
+        "The signing replaces an average starter.",
+        "The rating-to-points link is straight-line.",
+    ]
+
+
+def prepare_screen3_skill_gaps(df: pd.DataFrame, group: str) -> tuple[pd.DataFrame, str]:
+    """Prepare one position group's five skill gaps and headline."""
+    display = df[df["position_group"] == group].copy()
+    display = display.sort_values("gap", ascending=False)
+    biggest = display.iloc[0]
+    skill_labels = {
+        "finishing": "finish better",
+        "shot_power": "have more shot power",
+        "vision": "have better vision",
+        "stamina": "have better stamina",
+        "interceptions": "make more interceptions",
+        "strength": "are stronger",
+    }
+    label = skill_labels.get(str(biggest["skill"]), f"lead on {biggest['skill']}")
+    headline = f"Top-four {group}s {label}: +{float(biggest['gap']):.2f}"
+    display["label"] = display["skill"].str.replace("_", " ").str.title()
+    return display, headline
+
+
 def show(fig: go.Figure) -> None:
     """Put a chart on the page, full width, without the toolbar."""
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
