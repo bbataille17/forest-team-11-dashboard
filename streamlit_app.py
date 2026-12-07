@@ -1,5 +1,7 @@
 """Liverpool signing dashboard. Run with: streamlit run streamlit_app.py."""
 
+from pathlib import Path
+
 import streamlit as st
 
 from dashboard import charts, db, metrics
@@ -171,6 +173,58 @@ seasons = [f"{year}/{year + 1}" for year in range(2008, 2016)]
 
 st.sidebar.title("Liverpool FC")
 st.sidebar.caption("End-of-season review | 2015/16")
+screen = st.sidebar.radio(
+    "View",
+    [
+        "The call",
+        "Where we fall short",
+        "Styles of play",
+        "Players that win",
+        "Who to sign",
+    ],
+    key="screen",
+)
+
+
+def go_to(name: str) -> None:
+    st.session_state["screen"] = name
+
+
+if screen == "The call":
+    try:
+        packages = load_package_value()
+        table = load_table()
+    except Exception:
+        st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
+        st.stop()
+
+    best = packages.iloc[0]
+    league = table[(table["league_id"] == PREMIER_LEAGUE) & (table["season"] == "2015/2016")]
+    liverpool = league[league["team_api_id"] == 8650].iloc[0]
+    gap = int(league[league["position"] == 4]["points"].iloc[0] - liverpool["points"])
+
+    st.caption("Database: pitchside | Liverpool FC, summer 2016")
+    charts.call_banner(
+        f"Sign {best['package'].lower()}.",
+        f"Worth about {best['extra_points']:.1f} extra points a season, the most of the three options. "
+        f"We finished {gap} points short of 4th, so this closes part of the gap, not all of it.",
+    )
+    charts.kpi_row([
+        {"label": "League position, 2015/16", "value": int(liverpool["position"]), "kind": "count"},
+        {"label": "Points short of 4th", "value": gap, "kind": "count"},
+        {"label": "Extra points from the call", "value": float(best["extra_points"]), "kind": "number"},
+    ])
+    charts.headline(
+        f"No option alone covers the {gap}-point gap",
+        "Estimated extra points per season for each package, against Liverpool's points short of 4th in 2015/16.",
+    )
+    charts.show(charts.options_against_gap(packages, gap))
+    st.button("See the case for it", type="primary", on_click=go_to, args=("Who to sign",))
+    st.divider()
+    st.subheader("The brief")
+    st.markdown((Path(__file__).parent / "briefs" / "stakeholder-email.md").read_text(encoding="utf-8"))
+    st.stop()
+
 first_default, last_default = st.session_state.get("seasons", (seasons[0], seasons[-1]))
 start = st.sidebar.selectbox("From season", seasons, index=seasons.index(first_default))
 end = st.sidebar.selectbox("To season", seasons, index=seasons.index(last_default))
@@ -179,17 +233,6 @@ if seasons.index(start) > seasons.index(end):
 
 selected_seasons = charts.filter_seasons(seasons, start, end)
 style_note = charts.style_range_note(start, end)
-
-screen = st.sidebar.radio(
-    "View",
-    [
-        "Where we fall short",
-        "Styles of play",
-        "Players that win",
-        "Who to sign",
-    ],
-    key="screen",
-)
 
 if screen == "Who to sign":
     st.title("Who to sign")

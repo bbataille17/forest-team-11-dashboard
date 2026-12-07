@@ -12,6 +12,8 @@ Number kinds: "money" ($1,234, or $5.65 under $10), "count" (1,234),
 "percent" (12.3%, from a fraction such as 0.123).
 """
 
+import html
+
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -44,6 +46,31 @@ def _kind(kind: str, largest: float) -> str:
 def fmt(value, kind: str) -> str:
     """One number written the house way, for headlines and captions."""
     return _PY[_kind(kind, float(value))].format(float(value))
+
+
+def call_banner(call: str, reason: str) -> None:
+    """The cover page's verdict: one decision in large type. Plain text only."""
+    st.markdown(
+        f"""<div style="background:{TEXT};border-radius:10px;padding:2.5rem 3rem;
+        margin-bottom:1.5rem">
+        <div style="color:#C9CFD6;letter-spacing:.2em;font-size:.85rem">THE CALL</div>
+        <div style="color:#FFFFFF;font-size:3.4rem;font-weight:800;line-height:1.15;
+        margin:.4rem 0 .8rem">{html.escape(call)}</div>
+        <div style="color:#E4E7EB;font-size:1.15rem">{html.escape(reason)}</div>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+
+
+def options_against_gap(df: pd.DataFrame, gap: float):
+    """The three packages' extra points, with a line at the gap to 4th place."""
+    fig = ranked_bar(df, "package", "extra_points", kind="number", top=3)
+    fig.add_vline(
+        x=gap, line_dash="dash", line_color=TEXT,
+        annotation_text=f"Gap to 4th: {gap:g} points", annotation_position="top left",
+    )
+    fig.update_xaxes(range=[0, max(gap, df["extra_points"].max()) * 1.15])
+    return fig
 
 
 def headline(takeaway: str, note: str = "") -> None:
