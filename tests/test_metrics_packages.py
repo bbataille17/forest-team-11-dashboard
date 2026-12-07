@@ -58,3 +58,17 @@ def test_m14_viewer_signing_rating_replaces_the_benchmark(engine):
         row = _row(result, group)
         assert row.target == pytest.approx(chosen)
         assert row.extra_points == pytest.approx(expected, abs=1e-6)
+
+
+def test_m14_packages_are_ranked_largest_first(packages):
+    """Screen 4 shows the largest package on top."""
+    assert list(packages.extra_points) == sorted(packages.extra_points, reverse=True)
+    assert packages.iloc[0].position_group == "midfielder"
+
+
+def test_m14_no_package_is_largest_when_none_adds_points(engine):
+    """A signing rating below Liverpool's own leaves every package at zero or less,
+    so none is marked as the one to fund."""
+    result = metrics.package_value(engine, signing_rating=1.0)
+    assert (result.extra_points < 0).all()
+    assert not result.largest.any()

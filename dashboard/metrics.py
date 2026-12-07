@@ -448,7 +448,12 @@ def package_value(
         packages.slope * 38 * (packages.signings / packages.starters)
         * (packages.target - packages.liverpool)
     )
-    packages["largest"] = packages.extra_points == packages.extra_points.max()
+    # Largest first, as screen 4 draws it. Only a package that adds points can be
+    # the largest; with a low signing rating none is marked.
+    packages = packages.sort_values("extra_points", ascending=False, ignore_index=True)
+    packages["largest"] = (packages.extra_points == packages.extra_points.max()) & (
+        packages.extra_points > 0
+    )
     return packages[[
         "package", "position_group", "signings", "starters", "slope",
         "liverpool", "target", "extra_points", "largest",
