@@ -781,6 +781,16 @@ def fit_score(engine: sqlalchemy.Engine) -> pd.DataFrame:
 PASS_ON_BASELINE_DATE = "2015-07-07"   # ASSUMPTION (spec silent): "12 months earlier" = latest record on or before this date
 
 
+def _profile_with_fit(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """M15 for every player, with his M16 fit score added as `fit_score`."""
+    players = player_profile(engine)
+    players["fit_score"] = float("nan")
+    for group, skills in KEY_SKILLS.items():
+        mine = players.position_group == group
+        players.loc[mine, "fit_score"] = players.loc[mine, list(skills)].mean(axis=1)
+    return players
+
+
 def shortlist(
     engine: sqlalchemy.Engine,
     position_group: str,
@@ -796,7 +806,15 @@ def shortlist(
     Columns: player_api_id, player_name, club, rating, age, potential,
     fit_score (highest fit score first).
     """
-    raise NotImplementedError("Issue #18")
+    rows = _profile_with_fit(engine)
+    rows = rows[rows.position_group == position_group]
+    if max_age is not None:
+        rows = rows[rows.age <= max_age]
+    if min_potential is not None:
+        rows = rows[rows.potential >= min_potential]
+    columns = ["player_api_id", "player_name", "club", "rating", "age", "potential", "fit_score"]
+    return (rows[columns].sort_values(["fit_score", "player_api_id"], ascending=[False, True])
+            .reset_index(drop=True))
 
 
 def pass_on_list(engine: sqlalchemy.Engine, position_group: str) -> pd.DataFrame:
@@ -812,4 +830,30 @@ def pass_on_list(engine: sqlalchemy.Engine, position_group: str) -> pd.DataFrame
     fit_score, reason. reason is 'rating fell', 'weak fit' or 'both'.
     Weakest fit first.
     """
-    raise NotImplementedError("Issue #18")
+    everyone = _profile_with_fit(engine)
+    group = everyone[everyone.position_group == position_group].copy()
+    cutoff = group["fit_score"].quantile(1 / 3)
+
+    benchmark = top_four_benchmark(engine).set_index("position_group")["benchmark"]
+    previous = read_sql(
+        engine,
+        """
+        SELECT DISTINCT ON (player_api_id) player_api_id, overall_rating AS previous_rating
+        FROM player_attributes
+        WHERE player_api_id = ANY(:pids) AND date <= CAST(:baseline AS date)
+          AND overall_rating IS NOT NULL
+        ORDER BY player_api_id, date DESC, id DESC
+        """,
+        {"pids": [int(p) for p in group["player_api_id"]], "baseline": PASS_ON_BASELINE_DATE},
+    )
+    group = group.merge(previous, on="player_api_id", how="left")
+
+    fell = (group["previous_rating"] - group["rating"]) >= 1
+    weak = group["fit_score"] <= cutoff
+    good = group["rating"] >= benchmark[position_group]
+    group["reason"] = np.select([fell & weak, fell, weak], ["both", "rating fell", "weak fit"], "")
+    out = group[good & (fell | weak)]
+    columns = ["player_api_id", "player_name", "club", "rating", "previous_rating",
+               "fit_score", "reason"]
+    return (out[columns].sort_values(["fit_score", "player_api_id"])
+            .reset_index(drop=True))
