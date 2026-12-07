@@ -17,6 +17,11 @@ def load_top_four_gap():
     return metrics.top_four_gap(db.get_engine())
 
 
+@st.cache_data(ttl=600)
+def load_style_gap_league():
+    return metrics.style_gap_league(db.get_engine())
+
+
 seasons = [f"{year}/{year + 1}" for year in range(2008, 2016)]
 
 st.sidebar.title("Liverpool FC")
@@ -35,6 +40,39 @@ screen = st.sidebar.radio(
         "Who to sign",
     ],
 )
+
+if screen == "Styles of play":
+    st.title("Styles of play")
+    st.caption("Style figures use 2010/11 onward")
+
+    try:
+        league_gap = load_style_gap_league()
+    except Exception:
+        st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
+        st.stop()
+
+    display, headline = charts.prepare_style_edges(league_gap)
+    charts.headline(headline, "Big five, 2010/11 to 2015/16 | Top four minus the rest")
+
+    biggest = league_gap.nlargest(1, "gap").iloc[0]
+    charts.kpi_row([{
+        "label": "Biggest top-four style edge",
+        "value": float(biggest["gap"]),
+        "kind": "number",
+        "delta": float(biggest["gap"]),
+        "versus": "vs the rest",
+    }])
+
+    st.subheader("Top-four teams compared with the rest")
+    bar_data = display.reset_index()
+    charts.show(charts.gap_bar(
+        bar_data,
+        "label",
+        "gap",
+        kind="number",
+        shortfall_first=False,
+    ))
+    st.stop()
 
 if screen != "Where we fall short":
     st.title(screen)
