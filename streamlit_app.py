@@ -23,6 +23,16 @@ def load_style_gap_league():
 
 
 @st.cache_data(ttl=600)
+def load_style_class_results():
+    return metrics.style_class_results(db.get_engine())
+
+
+@st.cache_data(ttl=600)
+def load_style_class_liverpool():
+    return metrics.style_class_liverpool(db.get_engine())
+
+
+@st.cache_data(ttl=600)
 def load_rating_points_slope():
     return metrics.rating_points_slope(db.get_engine())
 
@@ -237,6 +247,31 @@ if screen == "Styles of play":
         kind="number",
         shortfall_first=False,
     ))
+
+    try:
+        classes = load_style_class_results()
+        lfc_classes = load_style_class_liverpool()
+    except Exception:
+        st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
+        st.stop()
+
+    class_table, lfc_table, class_headline = charts.prepare_screen2_style_classes(classes, lfc_classes)
+    charts.headline(class_headline, "Big five, 2010/11 to 2015/16 | Points per match")
+
+    st.subheader("Style classes")
+    shown_classes = class_table[["style_label", "class", "points_per_match", "team_seasons", "display_value"]].copy()
+    shown_classes["team_seasons"] = shown_classes["display_value"]
+    shown_classes = shown_classes[["style", "class", "points_per_match", "team_seasons"]]
+    shown_classes = shown_classes.rename(columns={"style_label": "Style", "class": "Class", "points_per_match": "Points per match", "team_seasons": "Team-seasons"})
+    st.dataframe(shown_classes, width="stretch", hide_index=True)
+
+    st.subheader("Liverpool's classes")
+    st.dataframe(
+        lfc_table[["style_label", "class", "best_class", "gap"]]
+        .rename(columns={"style_label": "Style", "class": "Liverpool class", "best_class": "Best class", "gap": "Gap"}),
+        width="stretch",
+        hide_index=True,
+    )
     st.stop()
 
 if screen != "Where we fall short":

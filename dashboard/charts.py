@@ -170,6 +170,35 @@ def trend_line(df: pd.DataFrame, date: str, value: str, kind: str = "money") -> 
     return _house(fig, height=320)
 
 
+def prepare_screen2_style_classes(classes: pd.DataFrame, lfc: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, str]:
+    """Prepare M6 class tables and Liverpool's class comparison."""
+    class_table = classes.copy()
+    style_labels = {
+        "buildupplayspeedclass": "Build-up speed",
+        "buildupplaypassingclass": "Build-up passing",
+        "chancecreationpassingclass": "Chance creation passing",
+        "chancecreationshootingclass": "Chance creation shooting",
+        "defencepressureclass": "Defensive pressure",
+        "defenceaggressionclass": "Defensive aggression",
+    }
+    class_table["style_label"] = class_table["style"].map(style_labels).fillna(class_table["style"])
+    class_table["display_value"] = class_table["team_seasons"].where(
+        ~class_table["too_few"].astype(bool), "too few teams"
+    )
+
+    lfc_table = lfc.copy()
+    lfc_table["style_label"] = lfc_table["style"].map(style_labels).fillna(lfc_table["style"])
+    passing = lfc_table[lfc_table["style"] == "buildupplaypassingclass"]
+    shooting = lfc_table[lfc_table["style"] == "chancecreationshootingclass"]
+    passing_ok = not passing.empty and passing.iloc[0]["class"] == passing.iloc[0]["best_class"]
+    shooting_gap = float(shooting.iloc[0]["gap"]) if not shooting.empty else 0.0
+    headline = "Liverpool are in the best class on build-up passing" if passing_ok else "Liverpool are outside the best build-up passing class"
+    headline += f"; shooting is {shooting.iloc[0]['class']} against {shooting.iloc[0]['best_class']}" if not shooting.empty else ""
+    if not shooting.empty:
+        headline += f" (gap {shooting_gap:.3f})"
+    return class_table, lfc_table, headline
+
+
 def prepare_style_edges(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     """Prepare the Screen 2 style-edge view and headline."""
     display = df.copy()
