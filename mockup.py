@@ -378,11 +378,11 @@ def screen_3() -> None:
 # ---------------------------------------------------------------- Screen 4
 PLAYERS = pd.DataFrame(
     [
-        ("Forward", "Neymar", "FC Barcelona", 90, 24.4, 94, 89.2),
+        ("Forward", "Neymar", "FC Barcelona", 90, 24.4, 94, 88.4),
         ("Forward", "Example forward 2", "Example club", 84, 25.1, 86, 82.0),
         ("Forward", "Example forward 3", "Example club", 82, 27.5, 83, 80.5),
         ("Forward", "Example forward 4", "Example club", 80, 21.0, 89, 78.0),
-        ("Midfielder", "Paul Pogba", "Juventus", 86, 23.3, 91, 86.7),
+        ("Midfielder", "Paul Pogba", "Juventus", 86, 23.3, 91, 86.2),
         ("Midfielder", "Example midfielder 2", "Example club", 83, 25.8, 85, 81.4),
         ("Midfielder", "Example midfielder 3", "Example club", 81, 28.0, 82, 79.9),
         ("Midfielder", "Example midfielder 4", "Example club", 79, 21.5, 88, 77.2),

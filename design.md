@@ -152,7 +152,7 @@ nowhere.
 |                   |     Beside it: the 3 assumptions, in plain words   |
 |                   |                                                    |
 |                   | Q12 Headline: "Top forward target: Neymar, fit     |
-|                   |     89.2"                                          |
+|                   |     88.4"                                          |
 |                   |     TABLE: rank | player | club | rating | age |    |
 |                   |     potential | fit score                          |
 |                   |                                                    |
