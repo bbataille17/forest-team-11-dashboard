@@ -147,3 +147,101 @@ def test_fit_score_is_the_average_of_the_five_key_skills(profile, fit):
         assert scores.loc[members.index, "fit_score"].to_numpy() == pytest.approx(
             expected.to_numpy())
     assert scores["fit_score"].notna().all()
+
+
+# ---- M17, M18: shortlist and pass-on list (Issue #18) -----------------------
+
+BASELINE = "2015-07-07"   # ASSUMPTION (spec silent): the "record 12 months earlier"
+GROUPS = ["forward", "midfielder", "defender"]
+
+
+@pytest.fixture(scope="module")
+def indep_fit(independent):
+    """Fit score per player, from the independent profile (pandas, no metric code)."""
+    rows = independent.copy()
+    rows["fit"] = float("nan")
+    for group, skills in KEY_SKILLS.items():
+        mine = rows.position_group == group
+        rows.loc[mine, "fit"] = rows.loc[mine, list(skills)].mean(axis=1)
+    return rows
+
+
+@pytest.fixture(scope="module")
+def indep_pass_on(engine, indep_fit):
+    """Who should be on the pass-on list, worked out in pandas from raw records."""
+    rows = indep_fit.copy()
+    old = metrics.read_sql(
+        engine,
+        "SELECT player_api_id AS pid, id, date::date AS date, overall_rating AS prior "
+        "FROM player_attributes WHERE player_api_id = ANY(:pids) AND date <= :cut "
+        "AND overall_rating IS NOT NULL",
+        {"pids": [int(p) for p in rows.index], "cut": BASELINE},
+    )
+    old["date"] = pd.to_datetime(old["date"])
+    prior = old.sort_values(["date", "id"]).drop_duplicates("pid", keep="last").set_index("pid")["prior"]
+    rows["prior"] = prior
+    bench = metrics.top_four_benchmark(engine).set_index("position_group")["benchmark"]
+    rows["fell"] = (rows["prior"] - rows["rating"]) >= 1
+    rows["weak"] = rows["fit"] <= rows.groupby("position_group")["fit"].transform(lambda s: s.quantile(1 / 3))
+    rows["good"] = rows["rating"] >= rows["position_group"].map(bench)
+    return rows[rows.good & (rows.fell | rows.weak)]
+
+
+@pytest.mark.parametrize("group, name, club, rating, age, potential, fit_value", [
+    ("forward", "Neymar", "FC Barcelona", 90, 24.4, 94, 88.4),
+    ("midfielder", "Paul Pogba", "Juventus", 86, 23.3, 91, 86.2),
+    ("defender", "Aymeric Laporte", "Athletic Club de Bilbao", 83, 22.1, 87, 85.4),
+])
+def test_ac17_top_of_shortlist_per_group(engine, indep_fit, group, name, club, rating, age,
+                                         potential, fit_value):
+    """Max age 26, min potential 80: the first row is the player the spec names."""
+    rows = metrics.shortlist(engine, group, max_age=26, min_potential=80)
+    first = rows.iloc[0]
+    assert (first["player_name"], first["club"]) == (name, club)
+    assert first["rating"] == rating and first["potential"] == potential
+    assert round(float(first["age"]), 1) == age
+    assert round(float(first["fit_score"]), 1) == fit_value
+    # Reconcile: the whole list is the independent profile, filtered and ranked.
+    mine = indep_fit[(indep_fit.position_group == group) & (indep_fit.age <= 26)
+                     & (indep_fit.potential >= 80)].sort_values("fit", ascending=False)
+    assert len(rows) == len(mine)
+    assert set(rows["player_api_id"]) == set(mine.index)
+    assert rows["fit_score"].is_monotonic_decreasing
+    assert rows["fit_score"].to_numpy() == pytest.approx(mine["fit"].to_numpy())
+
+
+@pytest.mark.parametrize("group", GROUPS)
+def test_ac18_max_age_22(engine, indep_fit, group):
+    """Max age 22: only players aged 22.0 or under; same count as the independent road."""
+    rows = metrics.shortlist(engine, group, max_age=22)
+    assert len(rows) > 0
+    assert (rows["age"] <= 22.0).all()
+    expected = indep_fit[(indep_fit.position_group == group) & (indep_fit.age <= 22.0)]
+    assert set(rows["player_api_id"]) == set(expected.index)
+
+
+@pytest.mark.parametrize("group, count, example", [
+    ("forward", 2, "Wayne Rooney"),
+    ("midfielder", 22, "Arjen Robben"),
+    ("defender", 22, "Vincent Kompany"),
+])
+def test_ac19_pass_on_counts(engine, indep_pass_on, group, count, example):
+    """No filters beyond the group: the counts the spec states, the named player included."""
+    rows = metrics.pass_on_list(engine, group)
+    assert len(rows) == count
+    assert example in set(rows["player_name"])
+    # Reconcile: the same players the independent pandas road finds.
+    expected = indep_pass_on[indep_pass_on.position_group == group]
+    assert set(rows["player_api_id"]) == set(expected.index)
+
+
+@pytest.mark.parametrize("group", GROUPS)
+def test_ac20_every_row_has_reason(engine, indep_pass_on, group):
+    """Every pass-on player shows a reason, and it matches what is true of him."""
+    rows = metrics.pass_on_list(engine, group).set_index("player_api_id")
+    assert len(rows) > 0
+    assert rows["reason"].isin(["rating fell", "weak fit", "both"]).all()
+    truth = indep_pass_on.loc[rows.index]
+    expected = truth.apply(
+        lambda r: "both" if r.fell and r.weak else "rating fell" if r.fell else "weak fit", axis=1)
+    assert (rows["reason"] == expected).all()
