@@ -91,6 +91,9 @@ end = st.sidebar.selectbox("To season", seasons, index=len(seasons) - 1)
 if seasons.index(start) > seasons.index(end):
     start, end = end, start
 
+selected_seasons = charts.filter_seasons(seasons, start, end)
+style_note = charts.style_range_note(start, end)
+
 screen = st.sidebar.radio(
     "View",
     [
@@ -258,7 +261,8 @@ if screen == "Players that win":
 
 if screen == "Styles of play":
     st.title("Styles of play")
-    st.caption("Style figures use 2010/11 onward")
+    if style_note:
+        st.caption(style_note)
 
     try:
         league_gap = load_style_gap_league()
@@ -320,6 +324,8 @@ if screen != "Where we fall short":
     st.stop()
 
 st.title("Where we fall short")
+if style_note:
+    st.caption(style_note)
 
 try:
     table = load_table()

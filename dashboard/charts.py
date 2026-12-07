@@ -199,6 +199,22 @@ def prepare_screen2_style_classes(classes: pd.DataFrame, lfc: pd.DataFrame) -> t
     return class_table, lfc_table, headline
 
 
+def filter_seasons(seasons: list[str], start: str, end: str) -> list[str]:
+    """Return seasons inside a normalized inclusive range."""
+    if seasons.index(start) > seasons.index(end):
+        start, end = end, start
+    start_index = seasons.index(start)
+    end_index = seasons.index(end)
+    return seasons[start_index:end_index + 1]
+
+
+def style_range_note(start: str, end: str) -> str:
+    """Tell viewers why style figures begin at 2010/11."""
+    if start < "2010/2011":
+        return "Style figures use 2010/11 onward."
+    return ""
+
+
 def prepare_style_edges(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     """Prepare the Screen 2 style-edge view and headline."""
     display = df.copy()
