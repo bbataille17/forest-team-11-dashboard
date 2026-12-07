@@ -1,10 +1,8 @@
 """The dashboard's screens. Run it with:  streamlit run streamlit_app.py
 
-This page is the template's starting point. It proves the app reads your
-team's database, and it is what the roadmap's hello-world deploy puts
-online. Replace it with the screens your spec describes and design.md draws;
-keep every query in dashboard/metrics.py and draw every chart with
-dashboard/charts.py.
+Four screens, one per question in Brendan's email, as drawn in design.md.
+Every query lives in dashboard/metrics.py and every headline, tile and chart
+goes through dashboard/charts.py.
 
 Rule for a public app on a shared login: no box where a viewer can type SQL.
 Filters (dropdowns, sliders, dates) pass values to the queries as parameters.
@@ -12,20 +10,163 @@ Filters (dropdowns, sliders, dates) pass values to the queries as parameters.
 
 import streamlit as st
 
-from dashboard import db, metrics
+from dashboard import charts, db, metrics
 
-st.set_page_config(page_title="Dashboard", layout="wide")
+st.set_page_config(page_title="Liverpool 2016: who to sign", layout="wide")
+
+PREMIER_LEAGUE = 1729
+# The full range the match data covers; the season-range filter narrows it.
+ALL_SEASONS = ("2008/2009", "2015/2016")
+
+# Each measure: tile label, and the words for a gap below and above zero.
+MEASURES = {
+    "points": ("Points gap", "behind", "ahead"),
+    "scored": ("Goals scored gap", "behind", "ahead"),
+    "conceded": ("Goals conceded gap", "better", "worse"),
+}
 
 
 # Cached for ten minutes: every viewer shares one answer instead of each
 # sending the same query to the server.
 @st.cache_data(ttl=600)
-def load_about():
-    return metrics.about(db.get_engine())
+def load_final_table():
+    return metrics.final_table(db.get_engine())
 
 
-st.title("Dashboard")
+@st.cache_data(ttl=600)
+def load_top_four_gap():
+    return metrics.top_four_gap(db.get_engine())
 
-about = load_about()
-st.success(f"Connected to **{about.loc[0, 'display_name']}**: {about.loc[0, 'description']}")
-st.info("Your database is connected. Build the screens spec.md describes and design.md draws.")
+
+def short(season: str) -> str:
+    """"2015/2016" written as on screen, "2015/16"."""
+    return f"{season[:5]}{season[-2:]}"
+
+
+def ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def is_miss(measure: str, gap: float) -> bool:
+    """Conceding more than the top four is a miss; so is scoring less."""
+    return gap > 0 if measure == "conceded" else gap < 0
+
+
+def gap_word(measure: str, gap: float) -> str:
+    _, below, above = MEASURES[measure]
+    return "level" if gap == 0 else (above if gap > 0 else below)
+
+
+def points_sentence(gap: float) -> str:
+    if gap == 0:
+        return "level with"
+    return f"{abs(gap):g} points {gap_word('points', gap)} {'of' if gap > 0 else ''}".strip()
+
+
+def screen_where_we_fall_short():
+    first, last = st.session_state.get("seasons", ALL_SEASONS)
+    gaps = load_top_four_gap()
+    gaps = gaps[gaps["season"].between(first, last)]
+    if gaps.empty:
+        charts.nothing_to_show("these seasons")
+        return
+
+    latest = gaps[gaps["season"] == last].set_index("measure")
+    table = load_final_table()
+    position = table[
+        (table["league_id"] == PREMIER_LEAGUE)
+        & (table["season"] == last)
+        & (table["team_api_id"] == metrics.LIVERPOOL)
+    ]["position"].iloc[0]
+
+    gap = latest["gap"]
+    takeaway = (
+        f"In {short(last)} Liverpool finished {points_sentence(gap['points'])} "
+        "the top-four average"
+    )
+    # How far each goal figure falls short, in goals.
+    shortfalls = {"goals scored": -gap["scored"], "goals conceded": gap["conceded"]}
+    widest = max(shortfalls, key=shortfalls.get)
+    if shortfalls[widest] > 0:
+        takeaway += f"; the bigger goal shortfall was in {widest}"
+    st.header(takeaway + ".")
+    st.caption(
+        f"Liverpool finished {ordinal(int(position))} in the Premier League in {short(last)}."
+    )
+
+    charts.kpi_row([
+        {
+            "label": label,
+            "value": gap[measure],
+            "kind": "number",
+            "signed": True,
+            "note": (
+                f"{gap_word(measure, gap[measure])}: {latest['liverpool'][measure]:.0f} "
+                f"vs top-four average {latest['top_four_avg'][measure]:.2f}"
+            ),
+            "miss": is_miss(measure, gap[measure]),
+        }
+        for measure, (label, _, _) in MEASURES.items()
+    ])
+
+
+    gap_by_season(gaps, last)
+
+
+def gap_by_season(gaps, last: str):
+    """Q1: the gap to the top-four average, season by season."""
+    # The headline sits above the switch it follows, so hold its place.
+    heading = st.container()
+    measure = st.radio(
+        "Show",
+        list(MEASURES),
+        format_func={"points": "Points", "scored": "Goals scored",
+                     "conceded": "Goals conceded"}.get,
+        horizontal=True,
+        key="gap_measure",
+    )
+    trend = gaps[gaps["measure"] == measure]
+    gap = trend[trend["season"] == last]["gap"].iloc[0]
+
+    if measure == "points":
+        takeaway = f"Liverpool finished {points_sentence(gap)} the top four in {short(last)}"
+        note = "League points"
+    else:
+        verb = "scored" if measure == "scored" else "conceded"
+        difference = (
+            "as many goals as" if gap == 0
+            else f"{abs(gap):g} goals {'more' if gap > 0 else 'fewer'} than"
+        )
+        takeaway = f"Liverpool {verb} {difference} the top-four average in {short(last)}"
+        note = f"Goals {verb}"
+    if measure == "conceded":
+        note += " (above zero is worse)"
+
+    with heading:
+        charts.headline(
+            takeaway,
+            f"{note}: Liverpool minus the top-four average. Premier League, "
+            f"{short(trend['season'].min())} to {short(last)}.",
+        )
+    charts.show(
+        charts.gap_line(
+            trend.assign(season=trend["season"].map(short)),
+            "season", "gap", "liverpool", "top_four_avg",
+        )
+    )
+
+
+def coming_later():
+    st.info("This screen is not built yet.")
+
+
+SCREENS = {
+    "Where we fall short": screen_where_we_fall_short,
+    "Styles of play": coming_later,
+    "Players that win": coming_later,
+    "Who to sign, who to pass on": coming_later,
+}
+
+screen = st.sidebar.radio("Screen", list(SCREENS), key="screen")
+SCREENS[screen]()
