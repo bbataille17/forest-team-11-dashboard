@@ -37,6 +37,16 @@ def load_package_value():
     return metrics.package_value(db.get_engine())
 
 
+@st.cache_data(ttl=600)
+def load_player_profile():
+    return metrics.player_profile(db.get_engine())
+
+
+@st.cache_data(ttl=600)
+def load_shortlist(position_group: str, max_age: float | None = None, min_potential: float | None = None):
+    return metrics.shortlist(db.get_engine(), position_group, max_age=max_age, min_potential=min_potential)
+
+
 seasons = [f"{year}/{year + 1}" for year in range(2008, 2016)]
 
 st.sidebar.title("Liverpool FC")
@@ -86,6 +96,25 @@ if screen == "Who to sign":
         st.caption("Assumptions")
         for assumption in charts.package_assumptions():
             st.markdown(f"- {assumption}")
+
+    st.subheader("Shortlist")
+    try:
+        profiles = load_player_profile()
+        shortlist_rows = load_shortlist("forward", max_age=26, min_potential=80)
+    except Exception:
+        st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
+        st.stop()
+
+    shortlist_display, shortlist_headline = charts.prepare_screen4_shortlist(shortlist_rows, "forward")
+    charts.headline(shortlist_headline, "Forward | maximum age 26 | minimum potential 80")
+    st.caption(f"{len(profiles):,} players profiled")
+    st.dataframe(
+        shortlist_display[["player_name", "club", "rating", "age", "potential", "fit_score"]]
+        .rename(columns={"player_name": "Player", "club": "Club", "rating": "Rating",
+                         "age": "Age", "potential": "Potential", "fit_score": "Fit score"}),
+        width="stretch",
+        hide_index=True,
+    )
     st.stop()
 
 if screen == "Players that win":

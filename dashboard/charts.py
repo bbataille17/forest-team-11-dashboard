@@ -224,6 +224,15 @@ def prepare_screen4_packages(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     return display, headline
 
 
+def prepare_screen4_shortlist(df: pd.DataFrame, group: str) -> tuple[pd.DataFrame, str]:
+    """Prepare the ranked shortlist and Screen 4 Q12 headline."""
+    display = df.sort_values("fit_score", ascending=False).reset_index(drop=True)
+    first = display.iloc[0]
+    labels = {"forward": "Top forward", "midfielder": "Top midfielder", "defender": "Top defender"}
+    headline = f"{labels[group]} target: {first['player_name']}, fit {float(first['fit_score']):.1f}"
+    return display, headline
+
+
 def package_assumptions() -> list[str]:
     """The three plain-language assumptions beside the package figure."""
     return [
