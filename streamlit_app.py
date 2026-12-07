@@ -52,6 +52,16 @@ def load_pass_on(position_group: str):
     return metrics.pass_on_list(db.get_engine(), position_group)
 
 
+@st.cache_data(ttl=600)
+def load_style_gap_liverpool():
+    return metrics.style_gap_liverpool(db.get_engine(), season_from="2015/2016", season_to="2015/2016")
+
+
+@st.cache_data(ttl=600)
+def load_top_four_benchmark():
+    return metrics.top_four_benchmark(db.get_engine())
+
+
 seasons = [f"{year}/{year + 1}" for year in range(2008, 2016)]
 
 st.sidebar.title("Liverpool FC")
@@ -291,6 +301,23 @@ charts.kpi_row([
         "delta_color": "inverse",
     },
 ])
+
+try:
+    style_gaps = load_style_gap_liverpool()
+    position_benchmark = load_top_four_benchmark()
+except Exception:
+    st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
+    st.stop()
+
+style_display, style_headline = charts.prepare_screen1_style_bars(style_gaps)
+charts.headline(style_headline, "Premier League 2015/16 | Liverpool vs top-four average")
+style_bar_data = style_display.reset_index()
+charts.show(charts.gap_bar(style_bar_data, "label", "gap", kind="number", shortfall_first=True))
+
+position_display, position_headline = charts.prepare_screen1_position_bars(position_benchmark)
+charts.headline(position_headline, "Liverpool 2015/16 | Rating against the top-four benchmark")
+position_bar_data = position_display
+charts.show(charts.gap_bar(position_bar_data, "label", "gap", kind="number", shortfall_first=True))
 
 st.subheader("Liverpool's gap to the top four changed by season")
 measure = st.segmented_control(
