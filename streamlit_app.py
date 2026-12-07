@@ -22,6 +22,16 @@ def load_style_gap_league():
     return metrics.style_gap_league(db.get_engine())
 
 
+@st.cache_data(ttl=600)
+def load_rating_points_slope():
+    return metrics.rating_points_slope(db.get_engine())
+
+
+@st.cache_data(ttl=600)
+def load_attribute_gap():
+    return metrics.attribute_gap(db.get_engine())
+
+
 seasons = [f"{year}/{year + 1}" for year in range(2008, 2016)]
 
 st.sidebar.title("Liverpool FC")
@@ -40,6 +50,62 @@ screen = st.sidebar.radio(
         "Who to sign",
     ],
 )
+
+if screen == "Players that win":
+    st.title("Players that win")
+    selected_group = st.sidebar.radio(
+        "Position group",
+        ["forward", "midfielder", "defender"],
+        format_func=str.title,
+        horizontal=False,
+    )
+
+    try:
+        slopes = load_rating_points_slope()
+        skill_gaps = load_attribute_gap()
+    except Exception:
+        st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
+        st.stop()
+
+    slope_display, slope_headline = charts.prepare_screen3_slopes(slopes)
+    charts.headline(slope_headline, "Big five, 2008/09 to 2015/16 | Points per match per rating point")
+
+    selected = skill_gaps[skill_gaps.position_group == selected_group]
+    biggest_skill = selected.nlargest(1, "gap").iloc[0]
+    chosen_slopes = slopes.set_index("position_group")
+    charts.kpi_row([
+        {
+            "label": "Top-four rating vs Liverpool",
+            "value": 81.07 if selected_group == "forward" else (79.30 if selected_group == "midfielder" else 77.97),
+            "kind": "number",
+        },
+        {
+            "label": "Correlation",
+            "value": float(chosen_slopes.loc[selected_group, "correlation"]),
+            "kind": "number",
+        },
+        {
+            "label": "Biggest skill gap",
+            "value": float(biggest_skill["gap"]),
+            "kind": "number",
+            "delta": float(biggest_skill["gap"]),
+            "versus": str(biggest_skill["skill"]).replace("_", " "),
+        },
+    ])
+
+    st.subheader("Rating points and team success")
+    charts.show(charts.ranked_bar(
+        slope_display,
+        "label",
+        "slope",
+        kind="ratio",
+        top=3,
+    ))
+
+    skill_display, skill_headline = charts.prepare_screen3_skill_gaps(skill_gaps, selected_group)
+    charts.headline(skill_headline, f"Top-four teams minus the rest | {selected_group.title()} group")
+    charts.show(charts.ranked_bar(skill_display, "label", "gap", kind="number", top=5))
+    st.stop()
 
 if screen == "Styles of play":
     st.title("Styles of play")

@@ -196,6 +196,42 @@ def prepare_style_edges(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     return display, headline
 
 
+def prepare_screen3_slopes(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    """Prepare the three position-group slopes and the Screen 3 headline."""
+    display = df.copy()
+    display["label"] = display["position_group"].str.title()
+    biggest = display.nlargest(1, "slope").iloc[0]
+    plural = {
+        "forward": "Forwards",
+        "midfielder": "Midfielders",
+        "defender": "Defenders",
+    }
+    headline = (
+        f"{plural[biggest['position_group']]} turn rating into points fastest: "
+        f"{float(biggest['slope']):.3f} points per match"
+    )
+    return display, headline
+
+
+def prepare_screen3_skill_gaps(df: pd.DataFrame, group: str) -> tuple[pd.DataFrame, str]:
+    """Prepare one position group's five skill gaps and headline."""
+    display = df[df["position_group"] == group].copy()
+    display = display.sort_values("gap", ascending=False)
+    biggest = display.iloc[0]
+    skill_labels = {
+        "finishing": "finish better",
+        "shot_power": "have more shot power",
+        "vision": "have better vision",
+        "stamina": "have better stamina",
+        "interceptions": "make more interceptions",
+        "strength": "are stronger",
+    }
+    label = skill_labels.get(str(biggest["skill"]), f"lead on {biggest['skill']}")
+    headline = f"Top-four {group}s {label}: +{float(biggest['gap']):.2f}"
+    display["label"] = display["skill"].str.replace("_", " ").str.title()
+    return display, headline
+
+
 def show(fig: go.Figure) -> None:
     """Put a chart on the page, full width, without the toolbar."""
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
