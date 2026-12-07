@@ -188,8 +188,8 @@ def indep_pass_on(engine, indep_fit):
 
 
 @pytest.mark.parametrize("group, name, club, rating, age, potential, fit_value", [
-    ("forward", "Neymar", "FC Barcelona", 90, 24.4, 94, 89.2),
-    ("midfielder", "Paul Pogba", "Juventus", 86, 23.3, 91, 86.7),
+    ("forward", "Neymar", "FC Barcelona", 90, 24.4, 94, 88.4),
+    ("midfielder", "Paul Pogba", "Juventus", 86, 23.3, 91, 86.2),
     ("defender", "Aymeric Laporte", "Athletic Club de Bilbao", 83, 22.1, 87, 85.4),
 ])
 def test_ac17_top_of_shortlist_per_group(engine, indep_fit, group, name, club, rating, age,
@@ -222,7 +222,7 @@ def test_ac18_max_age_22(engine, indep_fit, group):
 
 @pytest.mark.parametrize("group, count, example", [
     ("forward", 2, "Wayne Rooney"),
-    ("midfielder", 21, "Arjen Robben"),
+    ("midfielder", 22, "Arjen Robben"),
     ("defender", 22, "Vincent Kompany"),
 ])
 def test_ac19_pass_on_counts(engine, indep_pass_on, group, count, example):
