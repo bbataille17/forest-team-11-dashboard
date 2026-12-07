@@ -58,10 +58,18 @@ def gap_word(measure: str, gap: float) -> str:
     return "level" if gap == 0 else (above if gap > 0 else below)
 
 
-def points_sentence(gap: float) -> str:
-    if gap == 0:
-        return "level with"
-    return f"{abs(gap):g} points {gap_word('points', gap)} {'of' if gap > 0 else ''}".strip()
+def points_against(gap: float) -> str:
+    """The points gap in words, to go before "the top four"."""
+    if gap > 0:
+        return f"{gap:g} points ahead of"
+    if gap < 0:
+        return f"{-gap:g} points behind"
+    return "level with"
+
+
+def measure_name(measure: str) -> str:
+    """"Points", "Goals scored" or "Goals conceded": the tile label less "gap"."""
+    return MEASURES[measure][0].removesuffix(" gap")
 
 
 def screen_where_we_fall_short():
@@ -82,7 +90,7 @@ def screen_where_we_fall_short():
 
     gap = latest["gap"]
     takeaway = (
-        f"In {short(last)} Liverpool finished {points_sentence(gap['points'])} "
+        f"In {short(last)} Liverpool finished {points_against(gap['points'])} "
         "the top-four average"
     )
     # How far each goal figure falls short, in goals.
@@ -121,8 +129,7 @@ def gap_by_season(gaps, last: str):
     measure = st.radio(
         "Show",
         list(MEASURES),
-        format_func={"points": "Points", "scored": "Goals scored",
-                     "conceded": "Goals conceded"}.get,
+        format_func=measure_name,
         horizontal=True,
         key="gap_measure",
     )
@@ -130,16 +137,16 @@ def gap_by_season(gaps, last: str):
     gap = trend[trend["season"] == last]["gap"].iloc[0]
 
     if measure == "points":
-        takeaway = f"Liverpool finished {points_sentence(gap)} the top four in {short(last)}"
+        takeaway = f"Liverpool finished {points_against(gap)} the top four in {short(last)}"
         note = "League points"
     else:
-        verb = "scored" if measure == "scored" else "conceded"
         difference = (
             "as many goals as" if gap == 0
             else f"{abs(gap):g} goals {'more' if gap > 0 else 'fewer'} than"
         )
-        takeaway = f"Liverpool {verb} {difference} the top-four average in {short(last)}"
-        note = f"Goals {verb}"
+        # The measure's key, "scored" or "conceded", is also the verb.
+        takeaway = f"Liverpool {measure} {difference} the top-four average in {short(last)}"
+        note = measure_name(measure)
     if measure == "conceded":
         note += " (above zero is worse)"
 
