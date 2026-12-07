@@ -82,12 +82,98 @@ def load_top_four_benchmark():
     return metrics.top_four_benchmark(db.get_engine())
 
 
+PREMIER_LEAGUE = 1729
+# Each measure: tile label, and the words for a gap below and above zero.
+MEASURES = {
+    "points": ("Points gap", "behind", "ahead"),
+    "scored": ("Goals scored gap", "behind", "ahead"),
+    "conceded": ("Goals conceded gap", "better", "worse"),
+}
+
+
+def short(season: str) -> str:
+    """"2015/2016" written as on screen, "2015/16"."""
+    return f"{season[:5]}{season[-2:]}"
+
+
+def ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def is_miss(measure: str, gap: float) -> bool:
+    """Conceding more than the top four is a miss; so is scoring less."""
+    return gap > 0 if measure == "conceded" else gap < 0
+
+
+def gap_word(measure: str, gap: float) -> str:
+    _, below, above = MEASURES[measure]
+    return "level" if gap == 0 else (above if gap > 0 else below)
+
+
+def points_against(gap: float) -> str:
+    """The points gap in words, to go before "the top four"."""
+    if gap > 0:
+        return f"{gap:g} points ahead of"
+    if gap < 0:
+        return f"{-gap:g} points behind"
+    return "level with"
+
+
+def measure_name(measure: str) -> str:
+    """"Points", "Goals scored" or "Goals conceded": the tile label less "gap"."""
+    return MEASURES[measure][0].removesuffix(" gap")
+
+
+def gap_by_season(gaps, last: str):
+    """Q1: the gap to the top-four average, season by season."""
+    # The headline sits above the switch it follows, so hold its place.
+    heading = st.container()
+    measure = st.radio(
+        "Show",
+        list(MEASURES),
+        format_func=measure_name,
+        horizontal=True,
+        key="gap_measure",
+    )
+    trend = gaps[gaps["measure"] == measure]
+    gap = trend[trend["season"] == last]["gap"].iloc[0]
+
+    if measure == "points":
+        takeaway = f"Liverpool finished {points_against(gap)} the top four in {short(last)}"
+        note = "League points"
+    else:
+        difference = (
+            "as many goals as" if gap == 0
+            else f"{abs(gap):g} goals {'more' if gap > 0 else 'fewer'} than"
+        )
+        # The measure's key, "scored" or "conceded", is also the verb.
+        takeaway = f"Liverpool {measure} {difference} the top-four average in {short(last)}"
+        note = measure_name(measure)
+    if measure == "conceded":
+        note += " (above zero is worse)"
+
+    with heading:
+        charts.headline(
+            takeaway,
+            f"{note}: Liverpool minus the top-four average. Premier League, "
+            f"{short(trend['season'].min())} to {short(last)}.",
+        )
+    charts.show(
+        charts.gap_line(
+            trend.assign(season=trend["season"].map(short)),
+            "season", "gap", "liverpool", "top_four_avg",
+        )
+    )
+
+
 seasons = [f"{year}/{year + 1}" for year in range(2008, 2016)]
 
 st.sidebar.title("Liverpool FC")
 st.sidebar.caption("End-of-season review | 2015/16")
-start = st.sidebar.selectbox("From season", seasons, index=0)
-end = st.sidebar.selectbox("To season", seasons, index=len(seasons) - 1)
+first_default, last_default = st.session_state.get("seasons", (seasons[0], seasons[-1]))
+start = st.sidebar.selectbox("From season", seasons, index=seasons.index(first_default))
+end = st.sidebar.selectbox("To season", seasons, index=seasons.index(last_default))
 if seasons.index(start) > seasons.index(end):
     start, end = end, start
 
@@ -102,6 +188,7 @@ screen = st.sidebar.radio(
         "Players that win",
         "Who to sign",
     ],
+    key="screen",
 )
 
 if screen == "Who to sign":
@@ -330,9 +417,9 @@ if screen != "Where we fall short":
     st.info("This screen is planned for a later task.")
     st.stop()
 
-st.title("Where we fall short")
+# The design draws this note in the sidebar, leaving the takeaway first.
 if style_note:
-    st.caption(style_note)
+    st.sidebar.caption(style_note)
 
 try:
     table = load_table()
@@ -340,55 +427,44 @@ except Exception:
     st.error("Database setup is incomplete. Fill in `.streamlit/secrets.toml` with the course password, then reload.")
     st.stop()
 
-gap = load_top_four_gap()
-season_rows = gap[(gap.season >= start) & (gap.season <= end)]
-latest_season = season_rows.season.max() if len(season_rows) else end
-latest = season_rows[season_rows.season == latest_season]
+gaps = load_top_four_gap()
+gaps = gaps[gaps["season"].between(start, end)]
+latest = gaps[gaps["season"] == end].set_index("measure")
+gap = latest["gap"]
+position = table[
+    (table["league_id"] == PREMIER_LEAGUE)
+    & (table["season"] == end)
+    & (table["team_api_id"] == metrics.LIVERPOOL)
+]["position"].iloc[0]
 
-by_measure = {row.measure: row for row in latest.itertuples()}
-points = by_measure.get("points")
-scored = by_measure.get("scored")
-conceded = by_measure.get("conceded")
-
-if points is None:
-    charts.nothing_to_show("this season range")
-    st.stop()
-
-season_label = latest_season.replace("/", "/")
-points_gap = float(points.gap)
-if abs(points_gap) >= 1:
-    comparison = f"{abs(points_gap):.0f} points {('behind' if points_gap < 0 else 'ahead of')}"
-else:
-    comparison = f"{abs(points_gap):.2f} points {'behind' if points_gap < 0 else 'ahead of'}"
-charts.headline(
-    f"Liverpool finished {comparison} the top-four average in {season_label}",
-    f"Premier League {start}-{end} | Liverpool vs top-four average",
+takeaway = (
+    f"In {short(end)} Liverpool finished {ordinal(int(position))}, "
+    f"{points_against(gap['points'])} the top-four average"
 )
+# How far each goal figure falls short, in goals.
+shortfalls = {"goals scored": -gap["scored"], "goals conceded": gap["conceded"]}
+widest = max(shortfalls, key=shortfalls.get)
+if shortfalls[widest] > 0:
+    which = "bigger" if min(shortfalls.values()) > 0 else "only"
+    takeaway += f"; the {which} goal shortfall was in {widest}"
+st.header(takeaway + ".")
 
 charts.kpi_row([
     {
-        "label": "Points gap",
-        "value": float(points.gap),
+        "label": label,
+        "value": gap[measure],
         "kind": "number",
-        "delta": float(points.gap),
-        "versus": "vs top-four average",
-    },
-    {
-        "label": "Goals scored gap",
-        "value": float(scored.gap),
-        "kind": "number",
-        "delta": float(scored.gap),
-        "versus": "vs top-four average",
-    },
-    {
-        "label": "Goals conceded gap",
-        "value": float(conceded.gap),
-        "kind": "number",
-        "delta": float(conceded.gap),
-        "versus": "vs top-four average",
-        "delta_color": "inverse",
-    },
+        "signed": True,
+        "note": (
+            f"{gap_word(measure, gap[measure])}: {latest['liverpool'][measure]:.0f} "
+            f"vs top-four average {latest['top_four_avg'][measure]:.2f}"
+        ),
+        "miss": is_miss(measure, gap[measure]),
+    }
+    for measure, (label, _, _) in MEASURES.items()
 ])
+
+gap_by_season(gaps, end)
 
 try:
     style_gaps = load_style_gap_liverpool()
@@ -406,18 +482,3 @@ position_display, position_headline = charts.prepare_screen1_position_bars(posit
 charts.headline(position_headline, "Liverpool 2015/16 | Rating against the top-four benchmark")
 position_bar_data = position_display
 charts.show(charts.gap_bar(position_bar_data, "label", "gap", kind="number", shortfall_first=True))
-
-st.subheader("Liverpool's gap to the top four changed by season")
-measure = st.segmented_control(
-    "Measure",
-    options=["points", "scored", "conceded"],
-    format_func=lambda value: {
-        "points": "Points",
-        "scored": "Goals scored",
-        "conceded": "Goals conceded",
-    }[value],
-    default="points",
-)
-trend = season_rows[season_rows.measure == measure][["season", "gap"]].copy()
-trend = trend.rename(columns={"season": "Season", "gap": "Gap"})
-charts.show(charts.trend_line(trend, "Season", "Gap", kind="number"))

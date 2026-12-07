@@ -64,6 +64,10 @@ def kpi_row(tiles: list[dict]) -> None:
     change against the comparison, same kind, written to the same precision
     as the value) and "versus" (what it is compared with, such as "vs last
     year"). Add "delta_color": "inverse" when a rise is bad (goals conceded).
+
+    When the headline number is itself a gap, add "signed": True and give
+    "note" (the comparison in words) in place of "delta"; "miss": True turns
+    the note red.
     """
     for column, tile in zip(st.columns(len(tiles)), tiles):
         delta = None
@@ -73,12 +77,20 @@ def kpi_row(tiles: list[dict]) -> None:
             delta = sign + _PY[precision].format(abs(float(tile["delta"])))
             if tile.get("versus"):
                 delta += f" {tile['versus']}"
-        column.metric(
-            tile["label"],
-            fmt(tile["value"], tile["kind"]),
-            delta,
-            delta_color=tile.get("delta_color", "normal"),
-        )
+        value = fmt(tile["value"], tile["kind"])
+        if tile.get("signed") and float(tile["value"]) >= 0:
+            value = "+" + value
+        if tile.get("note"):
+            column.metric(
+                tile["label"], value, tile["note"],
+                delta_color="red" if tile.get("miss") else "off",
+                delta_arrow="off",
+            )
+        else:
+            column.metric(
+                tile["label"], value, delta,
+                delta_color=tile.get("delta_color", "normal"),
+            )
 
 
 def ranked_bar(
@@ -387,6 +399,37 @@ def prepare_screen3_skill_gaps(df: pd.DataFrame, group: str) -> tuple[pd.DataFra
     headline = f"Top-four {group}s {label}: {skill_name} +{float(biggest['gap']):.2f}"
     display["label"] = display["skill"].str.replace("_", " ").str.title()
     return display, headline
+
+
+def gap_line(df: pd.DataFrame, season: str, gap: str, value: str, benchmark: str) -> go.Figure:
+    """A gap over time: one accent line around a zero line (the benchmark).
+
+    The latest gap is labeled with its sign. Hovering shows the team's own
+    value and the benchmark behind each gap.
+    """
+    data = df.sort_values(season)
+    fig = px.line(
+        data, x=season, y=gap, markers=True, custom_data=[value, benchmark]
+    )
+    fig.update_traces(
+        line={"color": ACCENT, "width": 3},
+        hovertemplate=(
+            "%{x}: gap %{y:+,.2f}<br>Liverpool %{customdata[0]:,.0f}, "
+            "top-four average %{customdata[1]:,.2f}<extra></extra>"
+        ),
+    )
+    fig.add_hline(
+        y=0, line={"color": NEUTRAL, "width": 2},
+        annotation_text="Top-four average", annotation_position="bottom left",
+    )
+    last = data.iloc[-1]
+    fig.add_annotation(
+        x=last[season], y=last[gap], text=f"{last[gap]:+,.2f}",
+        showarrow=False, xanchor="left", xshift=8, font={"color": ACCENT, "size": 14},
+    )
+    fig.update_xaxes(title=None, showgrid=False, type="category")
+    fig.update_yaxes(title=None, tickformat="+,.0f", gridcolor="#ECEEF1", zeroline=False)
+    return _house(fig, height=320)
 
 
 def show(fig: go.Figure) -> None:
