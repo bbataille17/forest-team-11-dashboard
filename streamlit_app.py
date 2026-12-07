@@ -38,6 +38,11 @@ def load_top_four_gap():
     return metrics.top_four_gap(db.get_engine())
 
 
+@st.cache_data(ttl=600)
+def load_style_gap_league():
+    return metrics.style_gap_league(db.get_engine())
+
+
 def short(season: str) -> str:
     """"2015/2016" written as on screen, "2015/16"."""
     return f"{season[:5]}{season[-2:]}"
@@ -72,8 +77,7 @@ def measure_name(measure: str) -> str:
     return MEASURES[measure][0].removesuffix(" gap")
 
 
-def screen_where_we_fall_short():
-    first, last = st.session_state.get("seasons", ALL_SEASONS)
+def screen_where_we_fall_short(first: str, last: str):
     gaps = load_top_four_gap()
     gaps = gaps[gaps["season"].between(first, last)]
     if gaps.empty:
@@ -164,16 +168,60 @@ def gap_by_season(gaps, last: str):
     )
 
 
-def coming_later():
-    st.info("This screen is not built yet.")
+def screen_styles_of_play(first: str, last: str):
+    """Q4: the style ratings where the top four differ from the rest."""
+    st.title("Styles of play")
+    st.caption("Style figures use 2010/11 onward")
+
+    try:
+        league_gap = load_style_gap_league()
+    except Exception:
+        st.error(
+            "Database setup is incomplete. Fill in `.streamlit/secrets.toml` "
+            "with the course password, then reload."
+        )
+        st.stop()
+
+    display, headline = charts.prepare_style_edges(league_gap)
+    charts.headline(headline, "Big five, 2010/11 to 2015/16 | Top four minus the rest")
+
+    biggest = league_gap.nlargest(1, "gap").iloc[0]
+    charts.kpi_row([{
+        "label": "Biggest top-four style edge",
+        "value": float(biggest["gap"]),
+        "kind": "number",
+        "delta": float(biggest["gap"]),
+        "versus": "vs the rest",
+    }])
+
+    st.subheader("Top-four teams compared with the rest")
+    charts.show(charts.gap_bar(
+        display.reset_index(), "label", "gap", kind="number", shortfall_first=False
+    ))
+
+
+def coming_later(first: str, last: str):
+    st.info("This screen is planned for a later task.")
 
 
 SCREENS = {
     "Where we fall short": screen_where_we_fall_short,
-    "Styles of play": coming_later,
+    "Styles of play": screen_styles_of_play,
     "Players that win": coming_later,
     "Who to sign, who to pass on": coming_later,
 }
 
-screen = st.sidebar.radio("Screen", list(SCREENS), key="screen")
-SCREENS[screen]()
+def season_picker() -> tuple[str, str]:
+    """The sidebar's first and last season, in order."""
+    seasons = [f"{year}/{year + 1}" for year in range(2008, 2016)]
+    first, last = st.session_state.get("seasons", ALL_SEASONS)
+    first = st.sidebar.selectbox("From season", seasons, index=seasons.index(first))
+    last = st.sidebar.selectbox("To season", seasons, index=seasons.index(last))
+    return tuple(sorted((first, last)))
+
+
+st.sidebar.title("Liverpool FC")
+st.sidebar.caption("End-of-season review | 2015/16")
+first, last = season_picker()
+screen = st.sidebar.radio("View", list(SCREENS), key="screen")
+SCREENS[screen](first, last)

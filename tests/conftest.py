@@ -34,6 +34,13 @@ def engine():
         pytest.skip(
             "No .streamlit/secrets.toml yet: copy secrets.toml.example and fill it in"
         )
+
+    settings = SECRETS.read_text()
+    if db.PASSWORD_PLACEHOLDER in settings:
+        pytest.skip(
+            "Database password is still the placeholder: fill in .streamlit/secrets.toml"
+        )
+
     eng = db.engine_from_secrets(SECRETS)
     yield eng
     eng.dispose()

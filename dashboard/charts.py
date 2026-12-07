@@ -213,6 +213,32 @@ def gap_line(df: pd.DataFrame, season: str, gap: str, value: str, benchmark: str
     return _house(fig, height=320)
 
 
+def prepare_style_edges(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    """Prepare the Screen 2 style-edge view and headline."""
+    display = df.copy()
+    biggest = display.nlargest(1, "gap").iloc[0]
+    rating = biggest["rating"]
+
+    headlines = {
+        "defencepressure": "Top-four teams press harder",
+        "chancecreationshooting": "Top-four teams shoot more",
+        "buildupplaypassing": "Top-four teams pass differently",
+    }
+    headline = f'{headlines.get(rating, "Top-four teams lead this style")}: {biggest["gap"]:+.2f}'
+    display["label"] = display["rating"].map({
+        "buildupplayspeed": "Build-up speed",
+        "buildupplaypassing": "Build-up passing",
+        "chancecreationpassing": "Chance creation passing",
+        "chancecreationcrossing": "Chance creation crossing",
+        "chancecreationshooting": "Chance creation shooting",
+        "defencepressure": "Defensive pressure",
+        "defenceaggression": "Defensive aggression",
+        "defenceteamwidth": "Defensive team width",
+    }).fillna(display["rating"])
+    display = display.set_index("rating")
+    return display, headline
+
+
 def show(fig: go.Figure) -> None:
     """Put a chart on the page, full width, without the toolbar."""
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
