@@ -414,6 +414,13 @@ def top_four_benchmark(engine: sqlalchemy.Engine) -> pd.DataFrame:
 
 # ---- M14: package value ----------------------------------------------------
 
+# (package name, position group, signings k, starters n), as the spec defines them
+PACKAGES = [
+    ("One forward", "forward", 1, 2),
+    ("Two midfielders", "midfielder", 2, 4),
+    ("A new back line", "defender", 4, 4),
+]
+
 def package_value(
     engine: sqlalchemy.Engine, signing_rating: float | None = None
 ) -> pd.DataFrame:
@@ -432,14 +439,10 @@ def package_value(
     slope = rating_points_slope(engine)[["position_group", "slope"]]
     ratings = top_four_benchmark(engine)[["position_group", "benchmark", "liverpool"]]
     packages = pd.DataFrame(
-        [
-            ("One forward", "forward", 1, 2),
-            ("Two midfielders", "midfielder", 2, 4),
-            ("A new back line", "defender", 4, 4),
-        ],
-        columns=["package", "position_group", "signings", "starters"],
+        PACKAGES, columns=["package", "position_group", "signings", "starters"]
     ).merge(slope, on="position_group").merge(ratings, on="position_group")
 
+    # A viewer's signing rating replaces the top-four benchmark for every package.
     packages["target"] = packages.benchmark if signing_rating is None else signing_rating
     packages["extra_points"] = (
         packages.slope * 38 * (packages.signings / packages.starters)
