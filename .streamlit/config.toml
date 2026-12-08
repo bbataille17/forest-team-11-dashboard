@@ -1,10 +1,16 @@
-# The dashboard's theme. primaryColor matches ACCENT in dashboard/charts.py;
-# change the two together, and the rule in design.md with them. The look
-# is the team's to change in Make it yours.
+# The dashboard's theme. Page and buttons are Liverpool red; charts use
+# the blue/amber colors in dashboard/charts.py (colorblind-safe). The page look
+# (stripes, sidebar menu, animations) lives in dashboard/theme.py.
+# Change these together, and the rules in design.md with them.
 [theme]
 base = "light"
-primaryColor = "#1F5FA8"
+primaryColor = "#C8102E"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F6F8"
+secondaryBackgroundColor = "#FBE9EC"
 textColor = "#1F2933"
 font = "sans serif"
+
+[theme.sidebar]
+backgroundColor = "#C8102E"
+secondaryBackgroundColor = "#9E0B23"
+textColor = "#FFFFFF"

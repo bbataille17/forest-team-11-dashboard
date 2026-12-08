@@ -162,11 +162,49 @@ nowhere.
 +-------------------+----------------------------------------------------+
 ```
 
+### Cover page: The call
+
+The app opens here. A club-red banner states the decision ("Sign two
+midfielders.") with its extra points and how much of the gap to 4th it closes,
+then three numbers (league position, points short of 4th, extra points), the
+three packages charted against a line at the gap, a button to Who to sign,
+and the stakeholder brief word for word. The database name (pitchside) is in
+the caption above the banner.
+
+### Presentation (the shareholder talk)
+
+One screen per beat of the talk, in the order it is spoken, with Back and Next
+buttons, a progress bar and collapsed speaker notes. Each opens with a
+computed headline and tiles, then one chart or table.
+
+| Step | Shows |
+|---|---|
+| 1. Season overview | Position, points, 4th place's points, the gap; line of Liverpool against the top-four average |
+| 2. Budget options | The three packages against the gap line |
+| 3. How we scored players | One standard rating; the package assumptions |
+| 4. Attack | Forward rating gap (bar of one) |
+| 5. Defense | Forward and defender gaps |
+| 6. Midfield | All three gaps; the midfield is the widest |
+| 7. Shortlist | Top midfielders by fit score |
+| 8. Projected table | Points now, extra from two midfielders, projected, 4th place's points |
+
+The speaker notes flag script claims the data does not back up (the cost of
+the options, per-player projections, "eighth to fourth"). The model closes
+part of the gap, so the screen says so.
+
 ---
 
 ## Make it yours
 
-<What your team made its own, and why, in a few sentences, in your own words. Written at the end of /dashkit:make-it-yours.>
+The dashboard now looks like Liverpool's: a club-red sidebar and header, white
+type on red, and a faint red-and-white pinstripe behind white cards that keep
+the charts readable. Each section in the left menu is a soccer ball; picking
+one makes a cleat kick it (a short CSS animation, off for anyone who asks
+their device to reduce motion). The app opens on the decision, "The call",
+and a Presentation view walks the shareholder talk in order. Charts avoid red
+and green entirely, so they work for red/green colorblind viewers: blue marks
+the subject, amber a shortfall, gray the rest. The club's crest goes in
+`assets/logo.png`; until then the sidebar shows a text wordmark.
 
 ---
 
@@ -185,6 +223,7 @@ change, with this file updated in the same commit.
   decision needs them.
 - Filters sit in the sidebar and apply to the whole screen. Their defaults
   show the most recent complete period.
+- The sidebar lists: The call, Presentation, then the four question screens.
 - The cover page, where the app opens, is the exception to the rules above:
   it shows the database's name and the stakeholder brief, word for word, and
   needs no takeaway, headline numbers, or filters. How it looks is the
@@ -198,7 +237,7 @@ change, with this file updated in the same commit.
 | Change over time | A line | `charts.trend_line` |
 | Shares of a whole (up to five parts) | Horizontal bars of percentages, not a pie | `charts.ranked_bar(kind="percent")` |
 | Exact values someone will look up | A table | `st.dataframe` |
-| Gaps above and below zero | Horizontal bars, accent above and red below | `charts.gap_bar` |
+| Gaps above and below zero | Horizontal bars, accent above and amber below | `charts.gap_bar` |
 
 Anything else (a distribution, two measures against each other): agree on
 the chart with the team before building it, and add a row here.
@@ -223,8 +262,14 @@ the chart with the team before building it, and add a row here.
 
 ### Color
 
-- One accent color for what the headline is about; neutral gray for
-  everything else; red only for a loss or a miss.
+- One accent color (blue, `#1F5FA8`) for what the headline is about; neutral
+  gray for everything else; amber (`#E69F00`) for a loss or a miss. Charts
+  never use red or green, so they read for red/green colorblind viewers.
+- Club red (`#C8102E`) belongs to the page, never to a chart: sidebar, header,
+  the cover banner, and a red-and-white pinstripe behind white chart cards.
+  Text is white on red and dark on white.
+- The left menu shows a soccer ball for each section; the chosen one is
+  kicked by a cleat. Motion is off when the viewer's device asks for less.
 - A category keeps the same color on every chart.
 - Color never carries a meaning alone: the headline or a label says it too.
 - Nothing decorative: no 3-D, no background images, gridlines only where
