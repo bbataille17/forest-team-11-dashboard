@@ -20,12 +20,14 @@ import plotly.graph_objects as go
 import streamlit as st
 
 # The accent marks what the headline is about; everything else is neutral.
-# Red is kept for a loss or a miss. The accent matches primaryColor in
-# .streamlit/config.toml.
+# Charts never use red or green (red/green colorblindness, and red is the
+# club's page color): blue is the accent, amber marks a loss or a miss.
+# Every chart also says it in words.
 ACCENT = "#1F5FA8"
 NEUTRAL = "#B4BAC1"
-NEGATIVE = "#B23B3B"
+NEGATIVE = "#E69F00"
 TEXT = "#1F2933"
+CLUB_RED = "#C8102E"
 
 # d3 formats for chart labels, Python formats for headline numbers. Money
 # under $10 keeps its cents: a $5.65 average order must not read as $6.
@@ -51,12 +53,13 @@ def fmt(value, kind: str) -> str:
 def call_banner(call: str, reason: str) -> None:
     """The cover page's verdict: one decision in large type. Plain text only."""
     st.markdown(
-        f"""<div style="background:{TEXT};border-radius:10px;padding:2.5rem 3rem;
-        margin-bottom:1.5rem">
-        <div style="color:#C9CFD6;letter-spacing:.2em;font-size:.85rem">THE CALL</div>
+        f"""<div style="background:{CLUB_RED};border-radius:10px;padding:2.5rem 3rem;
+        margin-bottom:1.5rem;border-bottom:6px solid #FFFFFF;
+        box-shadow:0 2px 8px rgba(158,11,35,.35)">
+        <div style="color:#FFFFFF;letter-spacing:.2em;font-size:.85rem">THE CALL</div>
         <div style="color:#FFFFFF;font-size:3.4rem;font-weight:800;line-height:1.15;
         margin:.4rem 0 .8rem">{html.escape(call)}</div>
-        <div style="color:#E4E7EB;font-size:1.15rem">{html.escape(reason)}</div>
+        <div style="color:#FFFFFF;font-size:1.15rem">{html.escape(reason)}</div>
         </div>""",
         unsafe_allow_html=True,
     )
@@ -110,7 +113,7 @@ def kpi_row(tiles: list[dict]) -> None:
         if tile.get("note"):
             column.metric(
                 tile["label"], value, tile["note"],
-                delta_color="red" if tile.get("miss") else "off",
+                delta_color="orange" if tile.get("miss") else "off",
                 delta_arrow="off",
             )
         else:

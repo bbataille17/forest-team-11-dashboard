@@ -4,9 +4,10 @@ from pathlib import Path
 
 import streamlit as st
 
-from dashboard import charts, db, metrics
+from dashboard import charts, db, metrics, presentation, theme
 
 st.set_page_config(page_title="Liverpool signing dashboard", layout="wide")
+theme.apply()
 
 
 @st.cache_data(ttl=600)
@@ -171,12 +172,12 @@ def gap_by_season(gaps, last: str):
 
 seasons = [f"{year}/{year + 1}" for year in range(2008, 2016)]
 
-st.sidebar.title("Liverpool FC")
 st.sidebar.caption("End-of-season review | 2015/16")
 screen = st.sidebar.radio(
     "View",
     [
         "The call",
+        "Presentation",
         "Where we fall short",
         "Styles of play",
         "Players that win",
@@ -223,6 +224,16 @@ if screen == "The call":
     st.divider()
     st.subheader("The brief")
     st.markdown((Path(__file__).parent / "briefs" / "stakeholder-email.md").read_text(encoding="utf-8"))
+    st.stop()
+
+if screen == "Presentation":
+    presentation.render({
+        "table": load_table,
+        "gaps": load_top_four_gap,
+        "benchmark": load_top_four_benchmark,
+        "packages": load_package_value,
+        "shortlist": load_shortlist,
+    })
     st.stop()
 
 first_default, last_default = st.session_state.get("seasons", (seasons[0], seasons[-1]))
@@ -332,10 +343,11 @@ if screen == "Players that win":
     selected = skill_gaps[skill_gaps.position_group == selected_group]
     biggest_skill = selected.nlargest(1, "gap").iloc[0]
     chosen_slopes = slopes.set_index("position_group")
+    top_four_rating = load_top_four_benchmark().set_index("position_group").loc[selected_group, "benchmark"]
     charts.kpi_row([
         {
             "label": "Top-four rating vs Liverpool",
-            "value": 81.07 if selected_group == "forward" else (79.30 if selected_group == "midfielder" else 77.97),
+            "value": float(top_four_rating),
             "kind": "number",
         },
         {
