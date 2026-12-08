@@ -64,6 +64,15 @@ def test_page_is_a_pitch_behind_red_boxes():
     assert "stMetric" in css and "font-weight: 800" in css  # bold tile type
 
 
-def test_crest_sits_beside_the_club_name():
+def test_crest_sits_beside_the_club_name(tmp_path, monkeypatch):
+    logo = tmp_path / "logo.png"
+    logo.write_bytes(b"png")
+    monkeypatch.setattr(theme, "LOGO_PATH", logo)
     html = theme._brand()
     assert "LIVERPOOL" in html and html.index("lfc-crest") < html.index("lfc-wordmark")
+
+
+def test_no_ball_placeholder_without_a_crest(tmp_path, monkeypatch):
+    monkeypatch.setattr(theme, "LOGO_PATH", tmp_path / "missing.png")
+    html = theme._brand()
+    assert "LIVERPOOL" in html and "9917" not in html and "lfc-crest" not in html
