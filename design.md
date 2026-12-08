@@ -291,3 +291,12 @@ the chart with the team before building it, and add a row here.
 
 - A filter that leaves no rows shows a short note (`charts.nothing_to_show`)
   in place of an error or an empty chart.
+
+## Clean-boxes round (supersedes the older Screen 1 / Presentation / cover notes)
+
+- **One box per section.** A box holds its title, takeaway and graph or table together. No separate caption, "Big five" or filter-summary blocks. Boxes come from `theme.box(kind)`: red, deep (charts), big (large-number tiles).
+- **Menu:** The call, Squad performance, Styles of play, Players that win, Who to sign, The brief.
+- **Squad performance** replaces both "Where we fall short" and "Presentation". Nine steps: Season overview (top-ten table with Liverpool in gold and the points short of the top four, then points and position bars, gold in top-four seasons), Goals and style, Budget options, How we scored players, Attack, Defense, Midfield, Shortlist, Projected table. No step counter or progress line.
+- **The call:** no database caption; larger tile numbers; chart header "No option alone covers the N-point gap". The brief is not shown here.
+- **The brief:** a paper letter on its own page (`dashboard/letter.py`), words unchanged from `briefs/stakeholder-email.md`. Clicking it makes a pencil underline the key lines. Linked from nowhere else.
+- **Styles, Players, Who to sign:** each graph or table's headline is its title, in the same box. Who to sign has one deep "One-package choice" box with three short assumption bullets beside the chart.

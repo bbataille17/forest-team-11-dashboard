@@ -82,7 +82,7 @@ def call_banner(call: str, reason: str, figure: str = "") -> None:
     )
 
 
-def options_against_gap(df: pd.DataFrame, gap: float):
+def options_against_gap(df: pd.DataFrame, gap: float, size: int = 14):
     """The three packages' extra points, with a line at the gap to 4th place."""
     fig = ranked_bar(df, "package", "extra_points", kind="number", top=3)
     fig.add_vline(
@@ -90,6 +90,7 @@ def options_against_gap(df: pd.DataFrame, gap: float):
         annotation_text=f"Gap to 4th: {gap:g} points", annotation_position="top left",
     )
     fig.update_xaxes(range=[0, max(gap, df["extra_points"].max()) * 1.15])
+    fig.update_layout(font={"size": size})
     return fig
 
 
@@ -259,10 +260,10 @@ def prepare_screen2_style_classes(classes: pd.DataFrame, lfc: pd.DataFrame) -> t
     shooting = lfc_table[lfc_table["style"] == "chancecreationshootingclass"]
     passing_ok = not passing.empty and passing.iloc[0]["class"] == passing.iloc[0]["best_class"]
     shooting_gap = float(shooting.iloc[0]["gap"]) if not shooting.empty else 0.0
-    headline = "Liverpool are in the best class on build-up passing" if passing_ok else "Liverpool are outside the best build-up passing class"
-    headline += f"; shooting is {shooting.iloc[0]['class']} against {shooting.iloc[0]['best_class']}" if not shooting.empty else ""
+    headline = ("Best class on build-up passing" if passing_ok
+                else "Outside the best class on build-up passing")
     if not shooting.empty:
-        headline += f" (gap {shooting_gap:.3f})"
+        headline += f"; shooting trails the best by {shooting_gap:.3f}"
     return class_table, lfc_table, headline
 
 
@@ -430,9 +431,9 @@ def prepare_screen4_shortlist(df: pd.DataFrame, group: str) -> tuple[pd.DataFram
 def package_assumptions() -> list[str]:
     """The three plain-language assumptions beside the package figure."""
     return [
-        "The signing is rated at the top-four benchmark.",
-        "The signing replaces an average starter.",
-        "The rating-to-points link is straight-line.",
+        "Rated at the top-four benchmark",
+        "Replaces an average starter",
+        "Rating-to-points link is straight-line",
     ]
 
 
@@ -454,6 +455,53 @@ def prepare_screen3_skill_gaps(df: pd.DataFrame, group: str) -> tuple[pd.DataFra
     headline = f"Top-four {group}s {label}: {skill_name} +{float(biggest['gap']):.2f}"
     display["label"] = display["skill"].str.replace("_", " ").str.title()
     return display, headline
+
+
+def _ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def season_bars(df: pd.DataFrame) -> go.Figure:
+    """Liverpool's points (beside the top-four average) and league position, by season.
+
+    df has season, points, top_four_avg and position. Bars are gold in the seasons
+    Liverpool finished in the top four, gray otherwise. Position bars hang from the
+    top, so the shorter the bar, the better the finish.
+    """
+    from plotly.subplots import make_subplots
+
+    data = df.sort_values("season")
+    colors = [ACCENT if p <= 4 else NEUTRAL for p in data["position"]]
+    fig = make_subplots(
+        rows=1, cols=2, horizontal_spacing=0.08,
+        subplot_titles=("Points (white diamond: top-four average)",
+                        "League position (shorter bar is better)"),
+    )
+    fig.add_bar(
+        x=data["season"], y=data["points"], marker_color=colors,
+        text=[f"{v:.0f}" for v in data["points"]], textposition="outside", cliponaxis=False,
+        hovertemplate="%{x}: %{y:.0f} points<extra></extra>", row=1, col=1,
+    )
+    fig.add_scatter(
+        x=data["season"], y=data["top_four_avg"], mode="markers",
+        marker={"symbol": "diamond", "size": 11, "color": "#FFFFFF",
+                "line": {"color": "#3B0610", "width": 1}},
+        hovertemplate="%{x}: top-four average %{y:.1f}<extra></extra>", row=1, col=1,
+    )
+    fig.add_bar(
+        x=data["season"], y=data["position"], marker_color=colors,
+        text=[_ordinal(int(p)) for p in data["position"]], textposition="outside", cliponaxis=False,
+        hovertemplate="%{x}: finished %{text}<extra></extra>", row=1, col=2,
+    )
+    fig.update_yaxes(visible=False, range=[0, max(data["points"].max(), data["top_four_avg"].max()) * 1.18],
+                     row=1, col=1)
+    fig.update_yaxes(visible=False, range=[data["position"].max() + 2.5, 0], row=1, col=2)
+    fig.update_xaxes(showgrid=False)
+    fig.update_annotations(font={"color": "#FFFFFF", "size": 15})
+    fig = _house(fig, height=420)
+    fig.update_layout(margin={"l": 0, "r": 20, "t": 60, "b": 36})  # room for the panel titles
+    return fig
 
 
 def gap_line(df: pd.DataFrame, season: str, gap: str, value: str, benchmark: str) -> go.Figure:

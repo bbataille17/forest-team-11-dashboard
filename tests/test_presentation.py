@@ -103,11 +103,12 @@ def _next(at):
 def test_every_step_renders_with_its_numbers(engine, independent_season, independent_gaps):
     liverpool, fourth = independent_season
     at = AppTest.from_file(APP, default_timeout=180)
-    at.session_state["screen"] = "Presentation"
+    at.session_state["screen"] = "Squad performance"
     at.run()
 
     expected = [
         f"finished 8th, {fourth - liverpool} points short of 4th",
+        "Build-up speed is a strength",
         "Two midfielders add the most",
         "One rating for every player",
         f"{abs(independent_gaps['forward']):.2f} points below",

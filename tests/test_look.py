@@ -60,7 +60,7 @@ def test_page_is_a_pitch_behind_red_boxes():
                  "height='40.32'",  # penalty area
                  "height='18.32'"):  # six-yard box
         assert part in css, part
-    assert "stElementContainer" in css and charts.CLUB_RED in css  # every block is a red box
+    assert "lfcbox_" in css and charts.CLUB_RED in css  # every block is a red box
     assert "stMetric" in css and "font-weight: 800" in css  # bold tile type
 
 
