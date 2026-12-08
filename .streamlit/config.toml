@@ -1,13 +1,14 @@
-# The dashboard's theme. Page and buttons are Liverpool red; charts use
-# the blue/amber colors in dashboard/charts.py (colorblind-safe). The page look
-# (stripes, sidebar menu, animations) lives in dashboard/theme.py.
-# Change these together, and the rules in design.md with them.
+# The dashboard's theme. A dark base makes tables, inputs and text light-on-red,
+# matching the red boxes drawn by dashboard/theme.py (green pitch backdrop, red
+# boxes, ball-and-cleat menu). Charts use the gold/sky-blue colors in
+# dashboard/charts.py (colorblind-safe). Change these together, and the rules in
+# design.md with them.
 [theme]
-base = "light"
-primaryColor = "#C8102E"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#FBE9EC"
-textColor = "#1F2933"
+base = "dark"
+primaryColor = "#FFC20E"
+backgroundColor = "#7A0A1E"
+secondaryBackgroundColor = "#9E0B23"
+textColor = "#FFFFFF"
 font = "sans serif"
 
 [theme.sidebar]

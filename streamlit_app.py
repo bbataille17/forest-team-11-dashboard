@@ -205,10 +205,15 @@ if screen == "The call":
     gap = int(league[league["position"] == 4]["points"].iloc[0] - liverpool["points"])
 
     st.caption("Database: pitchside | Liverpool FC, summer 2016")
+    # "Squad value" here means extra league points a season, as the one-package model estimates it.
+    names = {"Two midfielders": ("Two new midfielders", "add"), "One forward": ("A new forward", "adds"),
+             "A new back line": ("A new back line", "adds")}
+    who, verb = names.get(best["package"], (best["package"], "add"))
     charts.call_banner(
-        f"Sign {best['package'].lower()}.",
-        f"Worth about {best['extra_points']:.1f} extra points a season, the most of the three options. "
+        f"{who} {verb} the most squad value.",
+        f"Squad value is extra league points a season, the most of the three options. "
         f"We finished {gap} points short of 4th, so this closes part of the gap, not all of it.",
+        figure=f"+{best['extra_points']:.1f}",
     )
     charts.kpi_row([
         {"label": "League position, 2015/16", "value": int(liverpool["position"]), "kind": "count"},
@@ -300,6 +305,7 @@ if screen == "Who to sign":
                          "age": "Age", "potential": "Potential", "fit_score": "Fit score"}),
         width="stretch",
         hide_index=True,
+        column_config={"Age": st.column_config.NumberColumn(format="%.1f")},
     )
 
     try:
