@@ -130,7 +130,10 @@ def _position_step(f: dict, group: str, reveal: list[str], takeaway: str, notes:
     ])
     shown = f["bench"].loc[reveal].reset_index()
     shown["label"] = shown["position_group"].map(GROUPS)
-    charts.show(charts.gap_bar(shown, "label", "gap", kind="number", shortfall_first=True))
+    # One scale for steps 4 to 6, so the forward gap looks as small as it is.
+    scale = (float(f["bench"]["gap"].min()), 0.0)
+    charts.show(charts.gap_bar(shown, "label", "gap", kind="number", shortfall_first=True,
+                               value_range=scale))
     _notes(notes, checks)
 
 
@@ -143,6 +146,7 @@ def _shortlist(f: dict, loaders: dict) -> None:
         .rename(columns={"player_name": "Player", "club": "Club", "rating": "Rating",
                          "age": "Age", "potential": "Potential", "fit_score": "Fit score"}),
         width="stretch", hide_index=True,
+        column_config={"Age": st.column_config.NumberColumn(format="%.1f")},
     )
     top = display.iloc[0]
     _notes(

@@ -21,11 +21,14 @@ import streamlit as st
 
 # The accent marks what the headline is about; everything else is neutral.
 # Charts never use red or green (red/green colorblindness, and red is the
-# club's page color): blue is the accent, amber marks a loss or a miss.
-# Every chart also says it in words.
-ACCENT = "#1F5FA8"
-NEUTRAL = "#B4BAC1"
-NEGATIVE = "#E69F00"
+# club's page color): gold is the accent, sky blue marks a loss or a miss. The
+# two differ in hue along the blue-yellow axis, which every kind of red/green
+# colorblindness keeps. Charts sit on deep-red cards, so every color is light
+# enough to read against them. Every chart also says it in words.
+ACCENT = "#FFC20E"
+NEUTRAL = "#C9CED6"
+NEGATIVE = "#7DB9FF"
+CARD = "#7A0A1E"  # the deep red behind every chart and table
 TEXT = "#1F2933"
 CLUB_RED = "#C8102E"
 
@@ -50,17 +53,31 @@ def fmt(value, kind: str) -> str:
     return _PY[_kind(kind, float(value))].format(float(value))
 
 
-def call_banner(call: str, reason: str) -> None:
-    """The cover page's verdict: one decision in large type. Plain text only."""
+def call_banner(call: str, reason: str, figure: str = "") -> None:
+    """The cover page's verdict: the decision in large type, its number as a gold badge.
+
+    Plain text only. The block draws its own box, so the page leaves it unframed.
+    """
+    badge = (
+        f"""<div style="background:#FFC20E;color:#3B0610;border-radius:14px;padding:1rem 1.4rem;
+        text-align:center;min-width:11rem;box-shadow:0 3px 0 rgba(0,0,0,.35)">
+        <div style="font-size:2.8rem;font-weight:900;line-height:1">{html.escape(figure)}</div>
+        <div style="font-size:.8rem;font-weight:800;letter-spacing:.12em;margin-top:.35rem">
+        EXTRA POINTS A SEASON</div></div>"""
+        if figure else ""
+    )
     st.markdown(
-        f"""<div style="background:{CLUB_RED};border-radius:10px;padding:2.5rem 3rem;
-        margin-bottom:1.5rem;border-bottom:6px solid #FFFFFF;
-        box-shadow:0 2px 8px rgba(158,11,35,.35)">
-        <div style="color:#FFFFFF;letter-spacing:.2em;font-size:.85rem">THE CALL</div>
-        <div style="color:#FFFFFF;font-size:3.4rem;font-weight:800;line-height:1.15;
-        margin:.4rem 0 .8rem">{html.escape(call)}</div>
-        <div style="color:#FFFFFF;font-size:1.15rem">{html.escape(reason)}</div>
-        </div>""",
+        f"""<div class="lfc-banner" style="background:linear-gradient(135deg,{CLUB_RED} 0%,#8E0B22 100%);
+        border:4px solid #FFFFFF;border-radius:16px;padding:2rem 2.4rem;
+        box-shadow:0 6px 0 rgba(0,0,0,.35);display:flex;gap:2rem;align-items:center;
+        justify-content:space-between;flex-wrap:wrap">
+        <div style="flex:1 1 26rem">
+        <div style="display:inline-block;background:#FFC20E;color:#3B0610;font-weight:900;
+        letter-spacing:.2em;font-size:.8rem;padding:.25rem .7rem;border-radius:6px">THE CALL</div>
+        <div style="color:#FFFFFF;font-size:2.7rem;font-weight:900;line-height:1.12;
+        margin:.7rem 0 .6rem">{html.escape(call)}</div>
+        <div style="color:#FFFFFF;font-size:1.1rem;line-height:1.45">{html.escape(reason)}</div>
+        </div>{badge}</div>""",
         unsafe_allow_html=True,
     )
 
@@ -69,7 +86,7 @@ def options_against_gap(df: pd.DataFrame, gap: float):
     """The three packages' extra points, with a line at the gap to 4th place."""
     fig = ranked_bar(df, "package", "extra_points", kind="number", top=3)
     fig.add_vline(
-        x=gap, line_dash="dash", line_color=TEXT,
+        x=gap, line_dash="dash", line_color="#FFFFFF",
         annotation_text=f"Gap to 4th: {gap:g} points", annotation_position="top left",
     )
     fig.update_xaxes(range=[0, max(gap, df["extra_points"].max()) * 1.15])
@@ -117,9 +134,12 @@ def kpi_row(tiles: list[dict]) -> None:
                 delta_arrow="off",
             )
         else:
+            # Blue for good, amber for bad: never green or red (colorblind-safe).
+            rising = tile.get("delta") is not None and float(tile["delta"]) >= 0
+            bad_when_up = tile.get("delta_color") == "inverse"
             column.metric(
                 tile["label"], value, delta,
-                delta_color=tile.get("delta_color", "normal"),
+                delta_color="orange" if rising == bad_when_up else "blue",
             )
 
 
@@ -161,12 +181,15 @@ def gap_bar(
     kind: str = "number",
     shortfall_first: bool = True,
     negative_color: str = NEGATIVE,
+    value_range: tuple[float, float] | None = None,
 ) -> go.Figure:
-    """Gaps above and below zero: horizontal bars, accent above, red below.
+    """Gaps above and below zero: horizontal bars, accent above, amber below.
 
     shortfall_first puts the most negative gap at the top; False puts the
     most positive there. Each bar carries its signed value. Pass a neutral
-    negative_color when below zero is not a miss.
+    negative_color when below zero is not a miss. Pass value_range (low, high)
+    to hold the scale steady across charts, so a small gap never looks large
+    just because it is alone on screen.
     """
     data = df.sort_values(value, ascending=shortfall_first)
     colors = [ACCENT if v >= 0 else negative_color for v in data[value]]
@@ -185,6 +208,8 @@ def gap_bar(
     )
     # Room beyond the longest bar so its value never runs into the labels.
     low, high = min(0, data[value].min()), max(0, data[value].max())
+    if value_range is not None:
+        low, high = min(low, value_range[0]), max(high, value_range[1])
     pad = (high - low) * 0.3
     fig.update_xaxes(
         visible=False,
@@ -205,7 +230,7 @@ def trend_line(df: pd.DataFrame, date: str, value: str, kind: str = "money") -> 
     last = data.iloc[-1]
     fig.add_annotation(
         x=last[date], y=last[value], text=fmt(last[value], kind),
-        showarrow=False, xanchor="left", xshift=8, font={"color": ACCENT, "size": 14},
+        showarrow=False, xanchor="left", xshift=8, font={"color": "#FFFFFF", "size": 14},
     )
     fig.update_xaxes(title=None, showgrid=False)
     fig.update_yaxes(title=None, tickformat=d3, gridcolor="#ECEEF1")
@@ -455,7 +480,7 @@ def gap_line(df: pd.DataFrame, season: str, gap: str, value: str, benchmark: str
     last = data.iloc[-1]
     fig.add_annotation(
         x=last[season], y=last[gap], text=f"{last[gap]:+,.2f}",
-        showarrow=False, xanchor="left", xshift=8, font={"color": ACCENT, "size": 14},
+        showarrow=False, xanchor="left", xshift=8, font={"color": "#FFFFFF", "size": 14},
     )
     fig.update_xaxes(title=None, showgrid=False, type="category")
     fig.update_yaxes(title=None, tickformat="+,.0f", gridcolor="#ECEEF1", zeroline=False)
@@ -475,10 +500,10 @@ def nothing_to_show(what: str = "these filters") -> None:
 def _house(fig: go.Figure, height: int) -> go.Figure:
     fig.update_layout(
         height=height,
-        margin={"l": 0, "r": 60, "t": 10, "b": 0},
-        plot_bgcolor="white",
-        paper_bgcolor="white",
-        font={"color": TEXT, "size": 14},
+        margin={"l": 0, "r": 60, "t": 10, "b": 36},  # room for the season labels
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        font={"color": "#FFFFFF", "size": 14},
         showlegend=False,
     )
     return fig

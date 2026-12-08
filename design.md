@@ -164,12 +164,13 @@ nowhere.
 
 ### Cover page: The call
 
-The app opens here. A club-red banner states the decision ("Sign two
-midfielders.") with its extra points and how much of the gap to 4th it closes,
-then three numbers (league position, points short of 4th, extra points), the
-three packages charted against a line at the gap, a button to Who to sign,
-and the stakeholder brief word for word. The database name (pitchside) is in
-the caption above the banner.
+The app opens here. A club-red banner states the decision ("Two new midfielders
+add the most squad value.", where squad value is extra league points a season)
+with a gold badge of the figure (+3.3) and how much of the gap to 4th it
+closes, then three numbers (league position, points short of 4th, extra
+points), the three packages charted against a line at the gap, a button to Who
+to sign, and the stakeholder brief word for word. The database name (pitchside)
+is in the caption above the banner.
 
 ### Presentation (the shareholder talk)
 
@@ -196,15 +197,17 @@ part of the gap, so the screen says so.
 
 ## Make it yours
 
-The dashboard now looks like Liverpool's: a club-red sidebar and header, white
-type on red, and a faint red-and-white pinstripe behind white cards that keep
-the charts readable. Each section in the left menu is a soccer ball; picking
-one makes a cleat kick it (a short CSS animation, off for anyone who asks
-their device to reduce motion). The app opens on the decision, "The call",
-and a Presentation view walks the shareholder talk in order. Charts avoid red
-and green entirely, so they work for red/green colorblind viewers: blue marks
-the subject, amber a shortfall, gray the rest. The club's crest goes in
-`assets/logo.png`; until then the sidebar shows a text wordmark.
+The dashboard now looks like a night at Anfield: a full green pitch with its
+chalk lines behind red boxes with bold white type, a club-red sidebar with the
+crest beside the club name, and gold bars and lines on deeper-red chart cards.
+Each section in the left menu is a soccer ball; picking one makes a cleat kick
+it (a short CSS animation, off for anyone who asks their device to reduce
+motion). The app opens on the decision, "The call", with a gold "extra points a
+season" badge, and a Presentation view walks the shareholder talk in order.
+Charts avoid red and green entirely, so they work for red/green colorblind
+viewers: gold marks the subject, sky blue a shortfall, light gray the rest. The
+club's crest goes in `assets/logo.png` (transparent background); until then a
+football holds its place beside the club name.
 
 ---
 
@@ -237,7 +240,7 @@ change, with this file updated in the same commit.
 | Change over time | A line | `charts.trend_line` |
 | Shares of a whole (up to five parts) | Horizontal bars of percentages, not a pie | `charts.ranked_bar(kind="percent")` |
 | Exact values someone will look up | A table | `st.dataframe` |
-| Gaps above and below zero | Horizontal bars, accent above and amber below | `charts.gap_bar` |
+| Gaps above and below zero | Horizontal bars, gold above and sky blue below; one shared scale when bars are shown on separate screens | `charts.gap_bar` |
 
 Anything else (a distribution, two measures against each other): agree on
 the chart with the team before building it, and add a row here.
@@ -262,12 +265,21 @@ the chart with the team before building it, and add a row here.
 
 ### Color
 
-- One accent color (blue, `#1F5FA8`) for what the headline is about; neutral
-  gray for everything else; amber (`#E69F00`) for a loss or a miss. Charts
-  never use red or green, so they read for red/green colorblind viewers.
-- Club red (`#C8102E`) belongs to the page, never to a chart: sidebar, header,
-  the cover banner, and a red-and-white pinstripe behind white chart cards.
-  Text is white on red and dark on white.
+- One accent color (gold, `#FFC20E`) for what the headline is about; neutral
+  light gray for everything else; sky blue (`#7DB9FF`) for a loss or a miss.
+  Gold and sky blue sit on the blue-yellow axis that red/green colorblindness
+  keeps, and each reads against the deep-red chart card (contrast over 4.5).
+  Lines are gold too. Charts never use red or green.
+- Club red (`#C8102E`) and a pitch green belong to the page, never to a chart.
+  The page background is a full green pitch with its chalk lines (halfway line
+  and centre circle, both penalty areas and six-yard boxes, penalty spots and
+  arcs, goals). There is no white panel: every block of content (heading,
+  caption, headline-number tile, text, button, expander) is its own red box with
+  a chalk-white edge and bold white type, so no text ever sits on the pitch.
+  Charts and tables sit in a deeper red (`#7A0A1E`) so gold and sky blue stand
+  out. Primary buttons are gold with dark type.
+- Red and green are opposites, so the boxes stand out sharply on the pitch; the
+  chalk-white edge keeps them separate for red/green colorblind viewers.
 - The left menu shows a soccer ball for each section; the chosen one is
   kicked by a cleat. Motion is off when the viewer's device asks for less.
 - A category keeps the same color on every chart.
