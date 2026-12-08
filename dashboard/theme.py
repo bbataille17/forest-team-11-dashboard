@@ -80,46 +80,34 @@ _CSS = f"""
   margin: 1rem auto 2rem; padding: 1rem 0 2rem !important;
 }}
 
-/* Every block of content is a red box with a chalk-white edge and bold white type */
-[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"] {{
+/* One box per section: a keyed container with a chalk-white edge and bold white type.
+   Everything inside shares the box, so a title, its graph and its notes read as one block. */
+[class*="st-key-lfcbox_"] {{
   background: {RED}; border: 3px solid #FFFFFF; border-radius: 14px;
-  padding: 1rem 1.4rem; width: 100% !important; box-shadow: 0 5px 0 rgba(0,0,0,.3);
+  padding: 1.3rem 1.7rem; box-shadow: 0 5px 0 rgba(0,0,0,.3);
 }}
+/* Charts and tables get the deeper red, so gold and sky blue stand out */
+[class*="st-key-lfcbox_deep_"] {{ background: {CARD}; }}
+/* The call page: roomier boxes, much bigger numbers */
+[class*="st-key-lfcbox_big_"] {{ padding: 1.8rem 2.2rem; }}
+[class*="st-key-lfcbox_big_"] [data-testid="stMetricLabel"] * {{ font-size: 1.25rem !important; }}
+[class*="st-key-lfcbox_big_"] [data-testid="stMetricValue"] * {{
+  font-size: 4.4rem !important; line-height: 1.1 !important; font-weight: 900 !important;
+}}
+[class*="st-key-lfcbox_big_"] p {{ font-size: 1.25rem; }}
 [data-testid="stMainBlockContainer"], [data-testid="stMainBlockContainer"] * {{ color: #FFFFFF; }}
-/* Charts and tables get the deeper red, so gold and sky blue stand out on them */
-[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has([data-testid="stPlotlyChart"]),
-[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has([data-testid="stDataFrame"]) {{
-  background: {CARD};
-}}
-/* The style sheet's own (empty) block is not a box */
-[data-testid="stElementContainer"]:has(style) {{ display: none; }}
-/* The expander is a box too; captions stay fully white */
-[data-testid="stMainBlockContainer"] [data-testid="stExpander"] {{
-  background: {RED}; border: 3px solid #FFFFFF; border-radius: 14px; box-shadow: 0 5px 0 rgba(0,0,0,.3);
-}}
 [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {{
   color: #FFFFFF !important; opacity: 1 !important;
 }}
-/* Buttons carry their own box */
-[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has(button) {{
-  background: transparent; border: none; padding: 0; box-shadow: none;
+/* The style sheet's own (empty) block is not shown */
+[data-testid="stElementContainer"]:has(style) {{ display: none; }}
+/* Notes inside a box get a lighter inner edge instead of a second box */
+[data-testid="stMainBlockContainer"] [data-testid="stExpander"] {{
+  background: rgba(0,0,0,.18); border: 2px solid rgba(255,255,255,.7); border-radius: 10px;
 }}
-/* The call block draws its own box */
-[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has(.lfc-banner) {{
-  background: transparent; border: none; padding: 0; box-shadow: none;
-}}
-/* Boxes inside an expander are not boxed again */
-[data-testid="stMainBlockContainer"] [data-testid="stExpander"] [data-testid="stElementContainer"] {{
-  background: transparent; border: none; padding: 0; box-shadow: none;
-}}
-[data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"] {{ align-items: stretch; }}
-[data-testid="stMainBlockContainer"] [data-testid="stColumn"] > [data-testid="stVerticalBlock"],
-[data-testid="stMainBlockContainer"] [data-testid="stColumn"] [data-testid="stElementContainer"] {{
-  height: 100%;
-}}
-h1, h2, h3 {{ color: #FFFFFF !important; }}
+h1, h2, h3, h4 {{ color: #FFFFFF !important; }}
 
-/* Headline-number tiles: bold white type inside their red box */
+/* Headline-number tiles: bold white type inside their box */
 [data-testid="stMetric"] {{ background: transparent; padding: 0; border: none; }}
 [data-testid="stMetric"] * {{ font-weight: 800 !important; }}
 [data-testid="stMetricDelta"] {{
@@ -210,6 +198,22 @@ h1, h2, h3 {{ color: #FFFFFF !important; }}
 """
 
 
+_boxes = 0
+
+
+def box(kind: str = "red"):
+    """One box of content: use as `with theme.box("deep"): ...`.
+
+    kind: "red" for headings, tiles and text; "deep" for a chart or table (the
+    deeper red that gold and sky blue stand out on); "big" for the call page's
+    roomy box with very large numbers. A title, takeaway, graph and notes that
+    belong together go in one box.
+    """
+    global _boxes
+    _boxes += 1
+    return st.container(key=f"lfcbox_{kind}_{_boxes}")
+
+
 def _brand() -> str:
     """The club name with its crest beside it; a football holds the place until the crest is added."""
     if LOGO_PATH.is_file():
@@ -223,5 +227,7 @@ def _brand() -> str:
 
 def apply() -> None:
     """Inject the look and draw the sidebar header. Call once, after set_page_config."""
+    global _boxes
+    _boxes = 0  # box keys restart each run
     st.markdown(_CSS, unsafe_allow_html=True)
     st.sidebar.markdown(_brand(), unsafe_allow_html=True)

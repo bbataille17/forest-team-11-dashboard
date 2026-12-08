@@ -25,4 +25,4 @@ def test_ac8_ac9_ac10_screen2_style_classes():
     assert class_table[(class_table["class"] == "Little")].iloc[0].display_value == "too few teams"
     assert lfc_table.set_index("style").loc["buildupplaypassingclass", "gap"] == 0.0
     assert lfc_table.set_index("style").loc["chancecreationshootingclass", "gap"] == 0.247
-    assert "Liverpool are in the best class on build-up passing" in headline
+    assert "Best class on build-up passing" in headline
