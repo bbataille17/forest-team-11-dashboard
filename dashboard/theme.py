@@ -215,13 +215,13 @@ def box(kind: str = "red"):
 
 
 def _brand() -> str:
-    """The club name with its crest beside it; a football holds the place until the crest is added."""
+    """The club name with its crest beside it; with no crest file, just the name."""
     if LOGO_PATH.is_file():
         mime = "image/svg+xml" if LOGO_PATH.suffix.lower() == ".svg" else "image/png"
         data = base64.b64encode(LOGO_PATH.read_bytes()).decode()
         crest = f'<img class="lfc-crest" alt="Liverpool FC crest" src="data:{mime};base64,{data}">'
     else:
-        crest = '<span class="lfc-crest-slot">&#9917;</span>'
+        crest = ""  # no placeholder: the club name stands alone until a crest is added
     return f'<div class="lfc-brand">{crest}<div class="lfc-wordmark">LIVERPOOL<br>FC</div></div>'
 
 
