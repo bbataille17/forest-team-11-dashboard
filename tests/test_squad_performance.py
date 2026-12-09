@@ -196,6 +196,7 @@ def test_styles_page_drops_the_noise_blocks():
     assert "Top-four teams compared with the rest" in page
     assert "Best class on build-up passing; shooting trails the best by" in page
     assert "Liverpool's classes" in page
+    assert "Style ratings cover 2010/11 onward" in page  # why the style pages skip 2008/09 and 2009/10
 
 
 def test_players_page_drops_the_noise_blocks():
