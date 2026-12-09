@@ -215,3 +215,9 @@ def test_who_to_sign_drops_the_noise_blocks():
     assert "Assumptions" in page
     # the shortlist headline is the title of its table
     assert any(s.value.startswith("Top midfielder target") for s in app.subheader)
+
+
+def test_no_presenter_notes_on_screen():
+    for step in range(9):
+        app = open_page("Squad performance", step)
+        assert not app.expander and not app.warning, f"step {step + 1} shows presenter notes"
