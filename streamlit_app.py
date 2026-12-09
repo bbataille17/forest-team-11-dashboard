@@ -363,4 +363,5 @@ if screen == "Styles of play":
             width="stretch",
             hide_index=True,
         )
+    st.caption("Style ratings cover 2010/11 onward; the data before that was incomplete.")
     st.stop()
