@@ -8,9 +8,9 @@ acceptance criteria and the tests that prove it.
 |---|---|---|
 | 1. Data connection | The app reads the team's database, locally and on Community Cloud | #5, #6 |
 | 2. Data layer | Every metric in the spec has a tested function in `dashboard/metrics.py` | #7 to #18 |
-| 3. Views | Each stakeholder question has a screen section that answers it, built as `design.md` draws it | #19 to #27 |
-| 4. Filters | The interactions the spec lists work, and the numbers still reconcile | #28 to #31 |
-| 5. Polish and deploy | The app follows every rule in `design.md`; `mockup.py` is gone; the live app link is in the README | #32, #33 |
+| 3. Views | Each stakeholder question has a screen section that answers it, built as `design.md` draws it | #19 to #27, #78 |
+| 4. Filters | The interactions the spec lists work, and the numbers still reconcile | #28 to #31, #77 |
+| 5. Polish and deploy | The app follows every rule in `design.md`; `mockup.py` is gone; the live app link is in the README | #32, #33, #79, #80 |
 | 6. Make it yours | The team makes the dashboard its own, starting from a cover page; every test still passes. | #34 |
 
 ## Critical path
@@ -33,5 +33,5 @@ When the dashboard is finished, a Pitch Lead (or the Pitch Lead side-quest holde
 becomes a GitHub Issue labeled `phase-1` through `phase-6`, for the phase it
 belongs to, and each review adds one line below.
 
-<Filled in by /dashkit:review-dashboard: one line per review, "- YYYY-MM-DD: fixes in #n, #n".>
+- 2026-12-08: fixes in #77, #78, #79, #80
 

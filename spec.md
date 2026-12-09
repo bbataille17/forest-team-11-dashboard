@@ -163,6 +163,7 @@ Each criterion is checked by a test. Values were computed from the database on 2
 - **AC-19** (question 13): Given no filters beyond the position group, when screen 4 shows the pass-on list, then it has 2 forwards (including Wayne Rooney), 22 midfielders (including Arjen Robben) and 22 defenders (including Vincent Kompany).
 - **AC-20** (question 13): Given any pass-on list, when screen 4 shows it, then every player shows his reason: a rating that fell by 1 or more points, a fit score in the bottom third of his group, or both.
 - **AC-21** (questions 1 to 13): Given any filter choice on any screen, when the screen loads, then every query finishes inside the server's 30-second limit and a repeat visit within 10 minutes is served from the cache.
+- **AC-22** (question 12): Given a maximum age and minimum potential that leave no players for the chosen position group, when screen 4 loads, then it shows a short note instead of an error, and the shortlist and pass-on tables are replaced by that note.
 
 ## Out of scope
 
