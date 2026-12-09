@@ -300,7 +300,22 @@ def _lineup_slots() -> str:
     return "\nUNION ALL\n".join(parts)
 
 
+_RATING_CACHE: dict = {}
+
+
 def position_group_rating(engine: sqlalchemy.Engine) -> pd.DataFrame:
+    """M7, M8, M9, computed once per engine and shared (the query takes about 11 seconds).
+
+    The slope, the benchmark, the package value and the pass-on list all start
+    from this table, so each used to run the query again. A copy is returned so
+    a caller cannot change what the others see.
+    """
+    if engine not in _RATING_CACHE:
+        _RATING_CACHE[engine] = _position_group_rating_query(engine)
+    return _RATING_CACHE[engine].copy()
+
+
+def _position_group_rating_query(engine: sqlalchemy.Engine) -> pd.DataFrame:
     """M7, M8, M9: average starter rating for each position group of a team-season.
 
     M7: a starter's overall_rating from the latest record on or before the
