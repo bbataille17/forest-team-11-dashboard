@@ -211,6 +211,11 @@ if screen == "Who to sign":
                 unsafe_allow_html=True,
             )
 
+    if shortlist_rows.empty:  # AC-22: a note, not an error, when the filters leave no players
+        with theme.box("deep"):
+            charts.nothing_to_show("this age and potential")
+        st.stop()
+
     shortlist_display, shortlist_headline = charts.prepare_screen4_shortlist(shortlist_rows, signing_group)
     with theme.box("deep"):
         st.subheader(shortlist_headline)
