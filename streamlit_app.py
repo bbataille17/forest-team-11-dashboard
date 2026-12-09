@@ -85,18 +85,16 @@ def load_top_four_benchmark():
     return metrics.top_four_benchmark(db.get_engine())
 
 
-seasons = [f"{year}/{year + 1}" for year in range(2008, 2016)]
-
 st.sidebar.caption("End-of-season review | 2015/16")
 screen = st.sidebar.radio(
     "View",
     [
+        "Cover page",
         "The call",
         "Squad performance",
         "Styles of play",
         "Players that win",
         "Who to sign",
-        "The brief",
     ],
     key="screen",
 )
@@ -113,7 +111,8 @@ def db_error() -> None:
     st.stop()
 
 
-if screen == "The call":
+def show_call_banner():
+    """The call's title banner (shared by the cover and The call). Returns what the page needs."""
     try:
         packages = load_package_value()
         table = load_table()
@@ -135,6 +134,18 @@ if screen == "The call":
         f"We finished {gap} points short of 4th, so this closes part of the gap, not all of it.",
         figure=f"+{best['extra_points']:.1f}",
     )
+    return packages, best, liverpool, gap
+
+
+if screen == "Cover page":
+    show_call_banner()
+    letter.render()
+    with theme.box("red"):
+        st.subheader("Source database: pitchside")
+    st.stop()
+
+if screen == "The call":
+    packages, best, liverpool, gap = show_call_banner()
     with theme.box("big"):
         charts.kpi_row([
             {"label": "League position, 2015/16", "value": int(liverpool["position"]), "kind": "count"},
@@ -157,18 +168,6 @@ if screen == "Squad performance":
         "style_gap": load_style_gap_liverpool,
     })
     st.stop()
-
-if screen == "The brief":
-    letter.render()
-    st.stop()
-
-first_default, last_default = st.session_state.get("seasons", (seasons[0], seasons[-1]))
-start = st.sidebar.selectbox("From season", seasons, index=seasons.index(first_default))
-end = st.sidebar.selectbox("To season", seasons, index=seasons.index(last_default))
-if seasons.index(start) > seasons.index(end):
-    start, end = end, start
-
-selected_seasons = charts.filter_seasons(seasons, start, end)
 
 if screen == "Who to sign":
     signing_group = st.sidebar.radio(
