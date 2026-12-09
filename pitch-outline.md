@@ -49,7 +49,8 @@ Numbers were read off the app. Check each against the live version before presen
 5. **How reliable are the player names?** They are a fit score. It ignores price, wages and whether the club will sell, so treat them as examples of the profile, not a signing list.
 6. **We conceded 13 more goals than the top four, yet defenders rate about the same. Why fix midfield?** The data cannot separate the two. Be honest: the rating gap is widest in midfield (-2.16), and goals against is a team-wide result. Say it is a limit of the model.
 7. **Why trust eight seasons of data?** Top-four finishes come from teams that win consistently, not one season, which is what the brief asked for.
-8. **What would you check next?** Price and availability of the shortlist, and a second season of ratings to confirm the midfield gap.
+8. **Why do the style pages start in 2010/11, not 2008/09?** The style ratings were incomplete before 2010/11, so we only use seasons where the data is complete. A note at the bottom of the Styles page says so.
+9. **What would you check next?** Price and availability of the shortlist, and a second season of ratings to confirm the midfield gap.
 
 ---
 
