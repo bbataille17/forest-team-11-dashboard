@@ -130,8 +130,8 @@ def test_where_we_fall_short_page_is_gone():
     app = open_page("The call")
     options = app.sidebar.radio[0].options
     assert "Where we fall short" not in options and "Presentation" not in options
-    assert options == ["The call", "Squad performance", "Styles of play",
-                       "Players that win", "Who to sign", "The brief"]
+    assert options == ["Cover page", "The call", "Squad performance", "Styles of play",
+                       "Players that win", "Who to sign"]
 
 
 # ---- The call page ---------------------------------------------------------------
@@ -166,10 +166,25 @@ def test_letter_marks_the_four_questions_for_the_pencil():
     assert markup.count('class="mark"') >= 4 + len(letter.KEY_PHRASES)
 
 
-def test_brief_page_shows_only_the_letter():
-    app = open_page("The brief")
-    assert not app.subheader and not app.title and not app.dataframe  # nothing but the letter
-    assert not any("Hello Analytics Team" in m.value for m in app.markdown)  # the letter is its own frame
+def test_app_opens_on_the_cover_page():
+    app = AppTest.from_file(APP, default_timeout=180)
+    app.run()
+    assert not app.exception
+    assert app.sidebar.radio[0].value == "Cover page"
+
+
+def test_cover_page_shows_the_call_title_database_and_letter():
+    app = open_page("Cover page")
+    page = page_text(app)
+    assert any("Two new midfielders add the most squad value." in m.value for m in app.markdown)
+    assert "Source database: pitchside" in page
+    assert not app.dataframe and not app.title  # the call title, the letter and the database name only
+
+
+def test_no_dead_season_filters():
+    for screen in ("Styles of play", "Players that win", "Who to sign"):
+        app = open_page(screen)
+        assert not app.sidebar.selectbox, screen
 
 
 # ---- Cleaned-up pages --------------------------------------------------------------
