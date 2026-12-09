@@ -37,11 +37,11 @@ def _set_step(step: int) -> None:
 
 
 def _notes(lines: list[str], checks: list[str] | None = None) -> None:
-    with st.expander("Speaker notes"):
-        for line in lines:
-            st.markdown(line)
-        for check in checks or []:
-            st.warning(f"Check before presenting: {check}")
+    """Speaker notes and script checks stay in the code for the presenter but are not shown on screen.
+
+    The same points are in pitch-outline.md. Judges see only the dashboard.
+    """
+    return None
 
 
 def _facts(loaders: dict) -> dict:
